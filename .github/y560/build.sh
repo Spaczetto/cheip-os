@@ -32,14 +32,16 @@ checkout() {
 }
 
 validate_dtb() {
-    local compatible
+    local compatible pmic=/soc@0/spmi@200f000/pmic@0
     compatible=$(fdtget -t s "$1" / compatible)
     [[ " $compatible " == *" huawei,y560 "* && " $compatible " == *" qcom,msm8909 "* ]]
     [[ $(fdtget -t s "$1" /soc@0/sdhci@7824000 status) == disabled ]]
     [[ $(fdtget -t s "$1" /soc@0/sdhci@7864000 status) == okay ]]
+    [[ $(fdtget -t s "$1" "$pmic/charger@1000" status) == disabled ]]
+    [[ $(fdtget -t s "$1" "$pmic/extcon@1300" status) == okay ]]
     dtc -q -I dtb -O dts "$1" > "$work/verified.dts"
-    if grep -Fq 'qcom,btc-disabled' "$work/verified.dts"; then
-        echo "Refusing a DTB that disables battery temperature monitoring." >&2
+    if grep -Eq 'qcom,btc-disabled|qcom,fast-charge-safe-(current|voltage)' "$work/verified.dts"; then
+        echo "Refusing an unreviewed charger configuration." >&2
         exit 1
     fi
 }
