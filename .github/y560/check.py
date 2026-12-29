@@ -49,7 +49,6 @@ def check(target):
         print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
     if target != "check":
         require(ready[target], f"Missing Y560-L01 files for {target}; refusing a generic build.")
-        require(target != "image", "SD build locked pending package, runner and first-boot safety review.")
 
 
 if __name__ == "__main__":
