@@ -78,6 +78,7 @@ case $TARGET in
         done
         export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
         if [[ $TARGET == dtb ]]; then
+            make -j"$(nproc)" multi_v7_defconfig
             make -j"$(nproc)" "qcom/$dtb"
             validate_dtb "arch/arm/boot/dts/qcom/$dtb"
             cp "arch/arm/boot/dts/qcom/$dtb" "$out/"
