@@ -24,8 +24,31 @@ The experimental lk2nd patch replaces the shared SKUC entry in a dedicated
 Y560-L01 build. It checks the panel name and assumes the operator has already
 identified the model. Never distribute it as a generic MSM8909 image.
 The first RAM test used an older image missing this profile: the menu appeared
-but volume navigation failed. The GPIO 90/91 mapping from the public CM12.1
-device tree still needs a hardware test.
+but volume navigation failed. A second RAM test confirmed both navigation
+keys on GPIO 90/91 with the dedicated profile. This tested lk2nd only.
+
+## Separate RAM diagnostic (untested)
+
+`diagnostic/` is a standalone experiment for the fork's manual `diagnostic`
+job. It pairs a restricted lk2nd with one SHA-256-pinned Android v0 payload
+(ARM zImage, one appended DTB and a tiny newc initramfs). Use neither image
+for installation. The regular SD build does not use this path.
+
+The loader uses the original lk2nd Fastboot layout, with no extlinux search
+or Continue menu. It checks the detected panel and splash buffer before
+loading Linux and verifies the generated simplefb reservation before handoff.
+`y560:display` reports the accepted address, dimensions, pixel stride and
+depth or `blocked`. The original firmware and lk2nd can still access storage.
+Only Linux is built without block devices, MMC, networking, USB or modules.
+
+PID 1 uses the console and read-only sysfs. It requests a normal restart
+after 15 one-second samples or earlier on missing display or CPU temperature
+data, or a CPU reading outside (0, 60°C). This is an extra precaution.
+It cannot enforce a deadline if startup or restart hangs. The existing OS
+can write to storage after restart. The diagnostic has no battery thermistor
+monitor and cannot establish the firmware's charger limits or timer state.
+Keep both images offline pending independent review and hardware approval.
+Source changes and CI checks were prepared with AI assistance.
 
 The experimental Linux tree disables the internal eMMC controller, WCNSS
 and the unverified touch binding. This does not restrict vendor bootloader

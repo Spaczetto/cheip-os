@@ -1,0 +1,98 @@
+diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
+--- a/app/aboot/aboot.c
++++ b/app/aboot/aboot.c
+@@ -1201,2 +1201,3 @@
++#include "y560-guard.h"
+ typedef void entry_func_ptr(unsigned, unsigned, unsigned*);
+ void boot_linux(void *kernel, unsigned *tags,
+@@ -1240,4 +1241,5 @@
+ 	{
+ 		dprintf(CRITICAL, "ERROR: Updating Device Tree Failed \n");
+-		ASSERT(0);
++		fastboot_fail("Y560: DT update failed");
++		return;
+ 	}
+@@ -1251,3 +1253,10 @@
+ tags_done:
++	if (boot_type & (BOOT_ATAGS_COPY | BOOT_ARM64) || !y560_handoff(tags)) {
++		fastboot_fail("Y560: invalid display or RAM handoff");
++		return;
++	}
++	fastboot_okay("");
++	fastboot_stop();
++
+ #if VERIFIED_BOOT
+ 	if (VB_M <= target_get_vb_version())
+@@ -3201,3 +3210,3 @@
+-	if (sz < sizeof(hdr)) {
++	if (!y560_payload(data, sz)) {
+ 		fastboot_fail("invalid bootimage header");
+ 		goto boot_failed;
+@@ -3387,2 +3396,2 @@
+-	if (kptr->text_offset > 2 * 1024 * 1024)
++	if (IS_ARM64(kptr) && kptr->text_offset > 2 * 1024 * 1024)
+ 		kptr->text_offset = 0; // HACK
+@@ -3461,5 +3470,4 @@
+ 	memmove((void*) hdr->kernel_addr, (char*) (kernel_start_addr), kernel_size);
+ 
+-	fastboot_okay("");
+-	fastboot_stop();
++	/* Acknowledge only after validating the final tree in boot_linux(). */
+ 
+@@ -5517,3 +5525,3 @@
+ 	/* Detect multi-slot support */
+-	if (partition_multislot_is_supported())
++	if (!ABOOT_STANDALONE && partition_multislot_is_supported())
+ 	{
+@@ -5580,4 +5588,5 @@
+-	if (is_user_force_reset())
+-		goto normal_boot;
++	/* Diagnostic build: no volume-key boot modes or disk fallback. */
++	boot_into_fastboot = true;
++	goto normal_boot;
+ 
+ 	/* Check if we should do something other than booting up */
+@@ -5725,3 +5734,4 @@
+ 	/* We are here means regular boot did not happen. Start fastboot. */
++	y560_publish_display();
+ 
+ 	/* register aboot specific fastboot commands */
+diff --git a/app/aboot/fastboot.c b/app/aboot/fastboot.c
+--- a/app/aboot/fastboot.c
++++ b/app/aboot/fastboot.c
+@@ -606,3 +606,9 @@
++		if (strncmp((const char *)buffer, "getvar:", 7) &&
++		    strncmp((const char *)buffer, "download:", 9) &&
++		    strcmp((const char *)buffer, "boot") && strcmp((const char *)buffer, "reboot")) {
++			fastboot_fail("Y560: RAM diagnostic only");
++			goto again;
++		}
+ 		for (cmd = cmdlist; cmd; cmd = cmd->next) {
+ 			const char *arg = (const char*)&buffer[cmd->prefix_len];
+ 
+diff --git a/lk2nd/display/cont-splash/dma.c b/lk2nd/display/cont-splash/dma.c
+--- a/lk2nd/display/cont-splash/dma.c
++++ b/lk2nd/display/cont-splash/dma.c
+@@ -54,4 +54,11 @@
+ 		return false;
+ 	}
++	/* Check the raw pitch before integer division can hide padding. */
++	if (out_xy || BITS_SHIFT(config, 20, 19) == 1 ||
++	    fb->width != 480 || fb->height != 854 || fb->stride < 480 || fb->stride > 512 ||
++	    stride != fb->stride * (fb->bpp / 8) || ((uintptr_t)fb->base & 4095) ||
++	    (uintptr_t)fb->base < 0x83000000 ||
++	    (uintptr_t)fb->base > 0x83c00000 - stride * 854)
++		return false;
+ 
+ 	return true;
+diff --git a/lk2nd/project/lk2nd.mk b/lk2nd/project/lk2nd.mk
+--- a/lk2nd/project/lk2nd.mk
++++ b/lk2nd/project/lk2nd.mk
+@@ -10,5 +10,4 @@
+-ifneq ($(ENABLE_FBCON_DISPLAY_MSG),1)
+-MODULES += $(if $(filter $(MODULES), lk2nd/display), lk2nd/device/menu)
+-endif
++# No local Continue/Recovery menu or filesystem search for this RAM test.
++MODULES := $(filter-out lk2nd/boot,$(MODULES))
+ 
+ # Use part of the "boot" partition for the lk2nd boot image. The real Android

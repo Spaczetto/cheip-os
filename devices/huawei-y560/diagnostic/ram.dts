@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Y560-L01 RAM diagnostic only. No fixed framebuffer or backlight control. */
+/dts-v1/;
+
+#include "qcom-msm8909-pm8909.dtsi"
+
+/ {
+	model = "Huawei Y5 (Y560-L01) RAM diagnostic";
+	compatible = "huawei,y560", "qcom,msm8909";
+	chassis-type = "handset";
+
+	/* lk2nd creates the simple-framebuffer and its no-map reservation. */
+	chosen {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+	};
+};
+
+/* Preserve the firmware's peripheral rail settings. CPU uses rpmpd. */
+&smd_rpm_regulators { status = "disabled"; };
+&pm8909_bms { status = "disabled"; };
+&pm8909_charger { status = "disabled"; };
+&pm8909_usbin { status = "disabled"; };
+&pm8909_pwm { status = "disabled"; };
+&pm8909_vib { status = "disabled"; };
+&blsp_i2c1 { status = "disabled"; };
+&blsp_i2c5 { status = "disabled"; };
+&sdhc_1 { status = "disabled"; };
+&sdhc_2 { status = "disabled"; };
+&usb { status = "disabled"; };
+&mpss { status = "disabled"; };
+&wcnss { status = "disabled"; };
