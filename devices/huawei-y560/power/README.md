@@ -1,6 +1,6 @@
 # Y560-L01 PM8909 observer (P15)
 
-Experimental, AI-assisted, untested on hardware. Never flash this image.
+Experimental, AI-assisted, observed once in RAM. Never flash this image.
 Only for a physically identified Y560-L01. The board and panel checks
 cannot distinguish all devices. This is a separate build of
 [lk2nd](https://github.com/msm8916-mainline/lk2nd/tree/de1b35f4bf19b2ea47339fa30e2fd54ca4d0cfca).
@@ -77,6 +77,32 @@ unsupported board or framebuffer can leave the old screen unchanged.
 Never assume a hard deadline, long-press reset or automatic return to
 the installed OS. The installed OS and vendor firmware may write storage
 on restart.
+
+## Single handset observation
+
+The table summarizes all 24 displayed samples, spaced 500 ms apart in LK
+time. Times start at the observer, with no timestamp for physical unplug.
+
+| Elapsed ms | USB CHG CTL (hex) | USB / FAST | Result |
+|---|---|---|---|
+| 0–3000 | `03 20 90` | 1 / 1 | Waiting for both flags to clear |
+| 3500 | `05 00 90` | 0 / 0 | First clear sample, comparison baseline |
+| 4000–11500 | `04 00 90` | 0 / 0 | `ZMIANA: 1310` first shown at 4000 ms |
+
+`0x1310` is the USB path real-time interrupt status byte. The change
+from `05` to `04` cleared bit 0. USB input-valid (bit 1) stayed clear,
+as did fast charge (`0x1010`, bit 5). The exact function of bit 0 is
+unconfirmed. The 16 identical final samples span 7.5 s. The full 8 s
+window includes the initial `05` reading, hence `STOP: ZMIANA REJESTRU`.
+Later frames of the frozen screen add no samples.
+
+The charge control byte stayed `90`, the battery comparator enable bit
+stayed clear and `PON: WARM BLOCKED` described the inherited reset
+configuration. No reset was attempted by P15. Actual current, cell
+temperature, independent protection and recovery from a hang remain
+unverified. This result does not qualify the separate Linux loader.
+
+## References
 
 Register references: KonstaT `android_kernel_huawei_msm8909` at
 `77c6e77f178876ab80ee9ae8288ae78a753cf3d3`, `drivers/power/qpnp-linear-charger.c`;

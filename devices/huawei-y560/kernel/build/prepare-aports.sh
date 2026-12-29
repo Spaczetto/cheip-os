@@ -30,7 +30,10 @@ d = (device / "APKBUILD").read_text()
 if checksum(cfg) not in k or checksum(info) not in d:
     raise SystemExit("Unverified base config or deviceinfo")
 
-# All requested symbols already have the required values in this revision.
+# The early read-only root needs OverlayFS before modules are available.
+old_cfg = checksum(cfg)
+cfg.write_text(replace_once(cfg.read_text(), "\nCONFIG_OVERLAY_FS=m\n", "\nCONFIG_OVERLAY_FS=y\n"))
+k = replace_once(k, old_cfg, checksum(cfg))
 # Do not silently drop a requirement or refresh checksums of remote sources.
 settings = set(cfg.read_text().splitlines())
 for option in (source / "config-additions").read_text().splitlines():
@@ -38,7 +41,7 @@ for option in (source / "config-additions").read_text().splitlines():
         if not re.fullmatch(r"CONFIG_[A-Za-z0-9_]+=[ym]", option) or option not in settings:
             raise SystemExit(f"Review the ARMv7 kernel config: {option}")
 
-k = replace_once(k, "\npkgrel=7\n", "\npkgrel=8\n")
+k = replace_once(k, "\npkgrel=7\n", "\npkgrel=9\n")
 anchor = "0001-kbuild-Add-fno-builtin-wcslen.patch\n"
 k = replace_once(k, "\t" + anchor, "\t" + anchor + f"\t{patch.name}\n")
 k = replace_once(k, "  " + anchor, "  " + anchor + checksum(patch))

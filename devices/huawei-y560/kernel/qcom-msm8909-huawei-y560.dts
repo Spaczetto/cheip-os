@@ -40,9 +40,11 @@
 	chosen {
 		#address-cells = <1>;
 		#size-cells = <1>;
-		stdout-path = "serial0";
+		ranges;
 
 		framebuffer@83200000 {
+			/* lk2nd must provide the live geometry and no-map reservation. */
+			status = "disabled";
 			compatible = "simple-framebuffer";
 			reg = <0x83200000 (480 * 854 * 3)>;
 
@@ -64,6 +66,7 @@
 	};
 
 	backlight: backlight {
+		status = "disabled";
 		compatible = "pwm-backlight";
 		pwms = <&pm8909_pwm 0 100000>;
 
@@ -168,8 +171,8 @@
 
 &pm8909_bms {
 	monitored-battery = <&bat>;
-	/* No charger status: capacity and charging state are unreliable. */
-	status = "okay";
+	/* Avoid programming VM-BMS in the temporary session. */
+	status = "disabled";
 };
 
 &pm8909_charger {
@@ -182,9 +185,8 @@
 };
 
 &pm8909_pwm {
-	pinctrl-0 = <&pwm_out>;
-	pinctrl-names = "default";
-	status = "okay";
+	/* The reference panel uses DCS. Preserve the inherited backlight. */
+	status = "disabled";
 };
 
 &pm8909_resin {
@@ -208,7 +210,7 @@
 
 &usb {
 	extcon = <&pm8909_usbin>;
-	status = "okay";
+	status = "disabled";
 };
 
 &usb_hs_phy {

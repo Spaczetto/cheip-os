@@ -1,0 +1,210 @@
+diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
+--- a/app/aboot/aboot.c
++++ b/app/aboot/aboot.c
+@@ -1201,2 +1201,7 @@
++#define Y560_SD 1
++#include "y560-sd.h"
++#include "y560-guard.h"
++extern int y560_check_sd_power(int final);
++
+ typedef void entry_func_ptr(unsigned, unsigned, unsigned*);
+ void boot_linux(void *kernel, unsigned *tags,
+@@ -1240,4 +1244,4 @@
+ 	{
+ 		dprintf(CRITICAL, "ERROR: Updating Device Tree Failed \n");
+-		ASSERT(0);
++		return;
+ 	}
+@@ -1251,3 +1255,7 @@
+ tags_done:
++	if (boot_type || (uintptr_t)kernel != 0x80008000 ||
++	    (uintptr_t)tags != Y560_SD_RAM - 0x200000 ||
++	    !y560_handoff(tags) || !y560_check_sd_power(1))
++		return;
+ #if VERIFIED_BOOT
+ 	if (VB_M <= target_get_vb_version())
+@@ -5522,3 +5530,3 @@
+ 	/* Detect multi-slot support */
+-	if (partition_multislot_is_supported())
++	if (!ABOOT_STANDALONE && partition_multislot_is_supported())
+ 	{
+@@ -5539,3 +5547,10 @@
+ #if WITH_LK2ND
+ 	lk2nd_init();
++	/* Local SD menu only. No USB server, Android or recovery fallback. */
++	if (y560_display() && (uintptr_t)fbcon_display()->base == 0x83200000 &&
++	    fbcon_display()->bpp == 24 && fbcon_display()->stride == 480) {
++		target_crypto_init_params();
++		display_fastboot_menu();
++	}
++	return;
+ #endif
+diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
+--- a/lk2nd/device/menu/menu.c
++++ b/lk2nd/device/menu/menu.c
+@@ -21,4 +21,5 @@
+-// Defined in app/aboot/aboot.c
+-extern void cmd_continue(const char *arg, void *data, unsigned sz);
++#include <lk2nd/boot.h>
++extern int y560_check_sd_power(int final);
++static bool attempted;
+ 
+ #define FONT_WIDTH	(5+1)
+@@ -124,14 +124,11 @@
+-static void opt_continue(void)   { cmd_continue(NULL, NULL, 0); }
+-static void opt_reboot(void)     { reboot_device(0); }
+-static void opt_recovery(void)
++static void opt_sd(void)
+ {
+-	extern unsigned boot_into_recovery;
+-
+-	boot_into_recovery = 1;
+-	cmd_continue(NULL, NULL, 0);
++	if (!attempted) {
++		attempted = true;
++		if (y560_check_sd_power(0))
++			lk2nd_boot();
++	}
+ }
+-static void opt_bootloader(void) { reboot_device(FASTBOOT_MODE); }
+-static void opt_edl(void)        { reboot_device(EMERGENCY_DLOAD); }
+-static void opt_shutdown(void)   { shutdown_device(); }
++static void opt_stop(void) { attempted = true; }
+ 
+ static struct {
+@@ -141,8 +137,4 @@
+ } menu_options[] = {
+-	{ "  Reboot  ", GREEN,  opt_reboot },
+-	{ " Continue ", WHITE,  opt_continue },
+-	{ " Recovery ", ORANGE, opt_recovery },
+-	{ "Bootloader", ORANGE, opt_bootloader },
+-	{ "    EDL   ", RED,    opt_edl },
+-	{ " Shutdown ", RED,    opt_shutdown },
++	{ "   STOP   ", RED, opt_stop },
++	{ " Cheip SD ", GREEN, opt_sd },
+ };
+@@ -200,3 +192,3 @@
+-	fbcon_puts_ln(RED, y, incr, true, "Fastboot mode");
++	fbcon_puts_ln(RED, y, incr, true, "Y560: DISCONNECT USB");
+ 	y += incr;
+ 
+@@ -270,3 +262,8 @@
+ 			menu_options[sel].action();
++			if (attempted) {
++				fbcon_puts("STOP - USB OFF", RED, y_menu + 3 * incr, true);
++				fbcon_flush();
++				return;
++			}
+ 			break;
+ 		case KEY_VOLUMEUP:
+diff --git a/app/aboot/rules.mk b/app/aboot/rules.mk
+--- a/app/aboot/rules.mk
++++ b/app/aboot/rules.mk
+@@ -1,2 +1,3 @@
+ LOCAL_DIR := $(GET_LOCAL_DIR)
++OBJS += $(LOCAL_DIR)/y560-power.o
+ 
+diff --git a/lk2nd/hw/bdev/bdev.c b/lk2nd/hw/bdev/bdev.c
+--- a/lk2nd/hw/bdev/bdev.c
++++ b/lk2nd/hw/bdev/bdev.c
+@@ -14,3 +14,2 @@
+ {
+-	lk2nd_wrapper_bio_register();
+ 	if (IS_ENABLED(MMC_SDHCI_SUPPORT))
+diff --git a/lk2nd/boot/boot.c b/lk2nd/boot/boot.c
+--- a/lk2nd/boot/boot.c
++++ b/lk2nd/boot/boot.c
+@@ -32,5 +32,5 @@
+ 	list_for_every_entry(&bdevs->list, bdev, bdev_t, node) {
+ 
+-		/* Skip top level block devices. */
+-		if (!bdev->is_leaf)
++		/* LK numbers MBR entries from zero. Slot 2, first partition only. */
++		if (!bdev->is_leaf || strcmp(bdev->name, "mmc2p0"))
+ 			continue;
+@@ -63,2 +63,2 @@
+-	dprintf(INFO, "boot: Bootable file system not found. Reverting to android boot.\n");
++	dprintf(INFO, "Y560: SD boot stopped\n");
+ }
+diff --git a/lk2nd/display/cont-splash/dma.c b/lk2nd/display/cont-splash/dma.c
+--- a/lk2nd/display/cont-splash/dma.c
++++ b/lk2nd/display/cont-splash/dma.c
+@@ -54,4 +54,8 @@
+ 		return false;
+ 	}
++	if (out_xy || BITS_SHIFT(config, 20, 19) == 1 ||
++	    fb->width != 480 || fb->height != 854 || fb->bpp != 24 ||
++	    stride != 1440 || (uintptr_t)fb->base != 0x83200000)
++		return false;
+ 
+ 	return true;
+diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
+--- a/lk2nd/boot/extlinux.c
++++ b/lk2nd/boot/extlinux.c
+@@ -20,3 +20,15 @@
+ #include "boot.h"
++#include <crypto_hash.h>
++#include "../../app/aboot/y560-sd.h"
++#if LK2ND_BOOT_MEM_SIZE != 0x02f00000
++#error Unexpected SD boot window
++#endif
++
++static bool y560_match(void *data, unsigned size, const unsigned char *expected)
++{
++	uint32_t digest[8];
++	return hash_find(data, size, (void *)digest, CRYPTO_AUTH_ALG_SHA256) ==
++		CRYPTO_SHA_ERR_NONE && !memcmp(digest, expected, sizeof(digest));
++}
+ 
+ struct label {
+@@ -566,3 +578,7 @@
++		if (stat.size != Y560_SD_CPIO) {
++			fs_close_file(fileh);
++			return;
++		}
+ 		ramdisk_size = stat.size;
+ 		fs_close_file(fileh);
+ 	}
+@@ -576,3 +592,6 @@
++	if (ret != Y560_SD_KERNEL || !y560_match(scratch, ret, y560_kernel))
++		return;
++
+ 	kernel_size = ((ret >> 4) + 1) << 4;
+ 
+ 	if (is_gzip_package(scratch, kernel_size)) {
+@@ -591,3 +610,6 @@
+ 	choose_addrs(kernel_scratch, ramdisk_size, &addrs);
++	if ((uintptr_t)addrs.kernel != 0x80008000 ||
++	    (uintptr_t)addrs.ramdisk != Y560_SD_RAM)
++		return;
+ 
+ 	if (kernel_size > addrs.kernel_max_size) {
+@@ -605,3 +627,3 @@
+-	if (ret == MAX_TAGS_SIZE) {
+-		dprintf(INFO, "DTB is too big\n");
++	if (ret != Y560_SD_TREE || !y560_match(addrs.tags, ret, y560_tree)) {
++		dprintf(INFO, "Unexpected Y560 DTB\n");
+ 		return;
+@@ -649,2 +671,4 @@
++		if (!y560_match(addrs.ramdisk, ramdisk_size, y560_cpio))
++			return;
+ 		arch_clean_invalidate_cache_range((addr_t)addrs.ramdisk, ramdisk_size);
+ 	}
+@@ -681,5 +705,15 @@
+-	fs_stat_file(fileh, &stat);
++	if (fs_stat_file(fileh, &stat) < 0 || stat.size != Y560_SD_CONF) {
++		fs_close_file(fileh);
++		return;
++	}
+ 	data = malloc(stat.size + 1);
+-	fs_read_file(fileh, data, 0, stat.size);
++	if (!data) {
++		fs_close_file(fileh);
++		return;
++	}
++	ret = fs_read_file(fileh, data, 0, stat.size);
+ 	fs_close_file(fileh);
++	if (ret != Y560_SD_CONF || memcmp(data, y560_conf, Y560_SD_CONF))
++		goto error;
++	data[stat.size] = 0;
+ 

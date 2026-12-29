@@ -14,7 +14,7 @@ diff --git a/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts b/arch/arm/boot
 new file mode 100644
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts
-@@ -0,0 +1,355 @@
+@@ -0,0 +1,357 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Device Tree for Huawei Y5 (Y560-L01) - Qualcomm MSM8909
@@ -57,9 +57,11 @@ new file mode 100644
 +	chosen {
 +		#address-cells = <1>;
 +		#size-cells = <1>;
-+		stdout-path = "serial0";
++		ranges;
 +
 +		framebuffer@83200000 {
++			/* lk2nd must provide the live geometry and no-map reservation. */
++			status = "disabled";
 +			compatible = "simple-framebuffer";
 +			reg = <0x83200000 (480 * 854 * 3)>;
 +
@@ -81,6 +83,7 @@ new file mode 100644
 +	};
 +
 +	backlight: backlight {
++		status = "disabled";
 +		compatible = "pwm-backlight";
 +		pwms = <&pm8909_pwm 0 100000>;
 +
@@ -185,8 +188,8 @@ new file mode 100644
 +
 +&pm8909_bms {
 +	monitored-battery = <&bat>;
-+	/* No charger status: capacity and charging state are unreliable. */
-+	status = "okay";
++	/* Avoid programming VM-BMS in the temporary session. */
++	status = "disabled";
 +};
 +
 +&pm8909_charger {
@@ -199,9 +202,8 @@ new file mode 100644
 +};
 +
 +&pm8909_pwm {
-+	pinctrl-0 = <&pwm_out>;
-+	pinctrl-names = "default";
-+	status = "okay";
++	/* The reference panel uses DCS. Preserve the inherited backlight. */
++	status = "disabled";
 +};
 +
 +&pm8909_resin {
@@ -225,7 +227,7 @@ new file mode 100644
 +
 +&usb {
 +	extcon = <&pm8909_usbin>;
-+	status = "okay";
++	status = "disabled";
 +};
 +
 +&usb_hs_phy {

@@ -12,6 +12,34 @@ flash an image for another MSM8909 device. The first target is a temporary
 boot over USB, followed by a system on microSD with the vendor bootloader
 and internal storage preserved.
 
+## Graphical SD preview (source only)
+
+The fork's `image` job pairs its SD filesystem image with a temporary
+Y560-specific lk2nd. This pair has not been built or booted yet. Do not mix
+it with earlier loaders. The separate `bootloader` job produces a different
+Fastboot build. Never flash the preview loader.
+
+The SD patch calls the local menu after lk2nd initialization. Only the
+first MBR partition of slot 2 is eligible (`mmc2p0` in LK). The loader
+checks the configuration bytes and SHA-256 digests of the kernel, DTB and
+initramfs against that build. This does not authenticate the root filesystem.
+Normal target initialization can still access internal storage. There is
+no second USB command loop or Android fallback on the selected menu path.
+
+`sd/init` requires an SD card, kernel read-only block policy and matching
+boot and root filesystem UUIDs. The ext4 lower layer uses `ro,noload`; the
+upper layer is a temporary 128 MiB tmpfs. The boot partition stays unmounted
+in Linux. Session changes are discarded on power loss or restart. The
+intended UI is the packaged Cheip shell through simpledrm and Slint software
+rendering at 480×854. Touch, USB data, VM-BMS and PWM backlight control
+are disabled. A visible desktop would still need input and power work.
+
+The SD observer checks for stable disconnected readings before loading the
+files and compares one more sample before handoff. It cannot detect all
+changes between reads, monitor reconnection after handoff or protect the
+cell. Neither warm reset nor independent recovery has been validated.
+Hardware use remains on hold. This preview was prepared with AI assistance.
+
 ## Hardware references
 
 The reference handset running [KonstaKANG CM12.1](https://konstakang.com/devices/y560/CM12.1/)
@@ -27,13 +55,16 @@ The first RAM test used an older image missing this profile: the menu appeared
 but volume navigation failed. A second RAM test confirmed both navigation
 keys on GPIO 90/91 with the dedicated profile. This tested lk2nd only.
 
-## Standalone power observer (P15 untested)
+## Standalone power observer (one P15 RAM trial)
 
 The manual `power` target produces a [screen-only observer](power/README.md)
 for reviewing inherited PM8909 settings. The previous P14 observer showed
 two sets of readings and stopped with USB valid and fast charge asserted
-on the test handset. P15 tracks the two signals separately. It always
-leaves the final result on screen and cannot load Linux. A missing
+on the test handset. In one P15 trial both flags first read clear at
+3.5 s and stayed clear in the samples through 11.5 s. Another USB status
+bit changed at 4 s, resulting in `STOP: ZMIANA REJESTRU`. Battery
+protection and automatic recovery remain unverified. P15 leaves the
+final result on screen and cannot load Linux. A missing
 or unresponsive screen can require independent physical recovery. Keep the
 image offline until the risks and recovery procedure have been reviewed.
 

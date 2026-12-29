@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
-/* Included only by the dedicated diagnostic build of aboot.c. */
+/* Shared display checks for the dedicated Y560 builds of aboot.c. */
 #include "../../lk2nd/device/device.h"
+#ifndef Y560_SD
 #include "y560-payload.h"
+#endif
 
 #if !LK2ND_FORCE_FASTBOOT || !ABOOT_STANDALONE || !DEVICE_TREE || \
 	ABOOT_FORCE_KERNEL_ADDR != 0x80008000 || ABOOT_FORCE_TAGS_ADDR != 0x82500000 || \
@@ -22,6 +24,7 @@ static bool y560_display(void)
 		(uintptr_t)fb->base <= 0x83c00000 - fb->stride * (fb->bpp / 8) * 854;
 }
 
+#ifndef Y560_SD
 static bool y560_payload(void *data, unsigned size)
 {
 	uint32_t digest[8];
@@ -31,6 +34,7 @@ static bool y560_payload(void *data, unsigned size)
 	return hash_find(data, size, (void *)digest, CRYPTO_AUTH_ALG_SHA256) ==
 		CRYPTO_SHA_ERR_NONE && !memcmp(digest, y560_sha256, sizeof(digest));
 }
+#endif
 
 static bool y560_cell(const void *tree, int node, const char *name, uint32_t value)
 {
@@ -59,8 +63,13 @@ static bool y560_handoff(const void *tree)
 	chosen = fdt_path_offset(tree, "/chosen");
 	node = fdt_node_offset_by_compatible(tree, -1, "simple-framebuffer");
 	if (chosen < 0 || node < 0 || fdt_parent_offset(tree, node) != chosen ||
+#ifdef Y560_SD
+	    !y560_cell(tree, chosen, "linux,initrd-start", Y560_SD_RAM) ||
+	    !y560_cell(tree, chosen, "linux,initrd-end", Y560_SD_RAM + Y560_SD_CPIO))
+#else
 	    !y560_cell(tree, chosen, "linux,initrd-start", ABOOT_FORCE_RAMDISK_ADDR) ||
 	    !y560_cell(tree, chosen, "linux,initrd-end", ABOOT_FORCE_RAMDISK_ADDR + Y560_CPIO))
+#endif
 		return false;
 	stride = fb->stride * (fb->bpp / 8);
 	base = (uintptr_t)fb->base;
@@ -80,6 +89,7 @@ static bool y560_handoff(const void *tree)
 	return false;
 }
 
+#ifndef Y560_SD
 static void y560_publish_display(void)
 {
 	static char info[64];
@@ -89,3 +99,4 @@ static void y560_publish_display(void)
 			 (unsigned)fb->base, fb->width, fb->height, fb->stride, fb->bpp);
 	fastboot_publish("y560:display", info[0] ? info : "blocked");
 }
+#endif
