@@ -14,7 +14,7 @@ diff --git a/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts b/lk2nd/device/dts
 new file mode 100644
 --- /dev/null
 +++ b/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,38 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/* Dedicated Y560-L01 build: QRD SKUC and this panel also occur on Acer T01. */
 +#include <skeleton32.dtsi>
