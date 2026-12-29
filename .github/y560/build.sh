@@ -76,8 +76,9 @@ case $TARGET in
         for patch in "$dev"/kernel/[0-9][0-9][0-9][0-9]-*.patch; do
             git apply "$patch"
         done
-        export ARCH=arm LLVM=1 CROSS_COMPILE=arm-linux-gnueabihf-
+        export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
         if [[ $TARGET == kernel ]]; then
+            export LLVM=1
             cfg=config-postmarketos-qcom-msm8916.armv7
             url="https://gitlab.nura.eco/api/v4/projects/226/repository/files/device%2Ftesting%2F${kernel_pkg}%2F${cfg}/raw?ref=$ports_rev"
             curl --fail --location --silent --show-error "$url" -o "$work/base.config"
