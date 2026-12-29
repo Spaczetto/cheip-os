@@ -40,8 +40,28 @@ for patch in "$dev"/kernel/[0-9][0-9][0-9][0-9]-*.patch; do
     cmp "$patch" "$kdir/$(basename "$patch")"
     grep -Fq "$(basename "$patch")" "$kdir/APKBUILD"
 done
-pmbootstrap checksum "$kernel_pkg" device-qcom-msm8909
-pmbootstrap build --force --arch armv7 "$kernel_pkg" device-qcom-msm8909
+# The device hook already updates just the changed local checksums. Retain
+# the pinned upstream digest and prefill pmbootstrap's distfiles bind mount.
+tarball=$kernel_pkg-v6.12.1-msm8916.tar.gz
+dist=$work/state/cache_distfiles
+mkdir -p "$dist"
+digest=e46fecfdab77f26c5127ddfd057d31bdf441da7fbf233cd574b396e762ea8992af65f577c595bab6761d1d339016733eb3ab652bf3a221e8b1f6bad4aa6adef5
+grep -Fxq "$digest  $tarball" "$kdir/APKBUILD"
+curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+    --connect-timeout 20 --max-time 300 --proto '=https' \
+    https://codeload.github.com/msm8916-mainline/linux/tar.gz/refs/tags/v6.12.1-msm8916 \
+    -o "$dist/$tarball.part"
+printf '%s  %s\n' "$digest" "$dist/$tarball.part" | sha512sum -c
+mv "$dist/$tarball.part" "$dist/$tarball"
+chmod 0644 "$dist/$tarball"
+if ! pmbootstrap build --force --arch armv7 "$kernel_pkg" device-qcom-msm8909; then
+    # No raw chroot logs in public artifacts. Only report known failure types.
+    if [[ -r $work/state/log.txt ]]; then
+        grep -Eio 'checksum mismatch|verification failed|bad checksum|no space left on device|temporary error|connection (reset|timed out)|could not resolve host|HTTP error [0-9]+|unable to select packages|permission denied|kconfigcheck failed' \
+            "$work/state/log.txt" | sort -iu || true
+    fi
+    exit 1
+fi
 
 # Use the project's ARMv7 cross-build and the software-capable device feature.
 ver=$(tr -d '[:space:]' < RELEASE)
