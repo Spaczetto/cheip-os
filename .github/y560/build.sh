@@ -78,11 +78,9 @@ case $TARGET in
         done
         export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
         if [[ $TARGET == dtb ]]; then
-            dts_src="qcom-msm8909-huawei-y560.dts"
-            dtc -i arch/arm/boot/dts/qcom -i include/dt-bindings \
-                -O dtb -o "$work/$dtb" "arch/arm/boot/dts/qcom/$dts_src"
-            validate_dtb "$work/$dtb"
-            cp "$work/$dtb" "$out/"
+            make -j"$(nproc)" "qcom/$dtb"
+            validate_dtb "arch/arm/boot/dts/qcom/$dtb"
+            cp "arch/arm/boot/dts/qcom/$dtb" "$out/"
         elif [[ $TARGET == kernel ]]; then
             export LLVM=1
             cfg=config-postmarketos-qcom-msm8916.armv7
@@ -92,13 +90,6 @@ case $TARGET in
             scripts/kconfig/merge_config.sh -m "$work/base.config" "$dev/kernel/config-additions"
             make olddefconfig
             for flag in ARM CPU_V7 ARCH_QCOM THERMAL; do grep -qx "CONFIG_$flag=y" .config; done
-        else
-            make multi_v7_defconfig
-        fi
-        make -j"$(nproc)" "qcom/$dtb"
-        validate_dtb "arch/arm/boot/dts/qcom/$dtb"
-        cp "arch/arm/boot/dts/qcom/$dtb" "$out/"
-        if [[ $TARGET == kernel ]]; then
             make -j"$(nproc)" zImage modules
             make INSTALL_MOD_PATH="$work/modules" INSTALL_MOD_STRIP=1 modules_install
             cp arch/arm/boot/zImage "$out/"
