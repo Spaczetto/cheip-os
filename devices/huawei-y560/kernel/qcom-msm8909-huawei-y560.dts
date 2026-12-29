@@ -18,6 +18,8 @@
  * from the old vendor driver. Keep charging and thermal protections enabled.
  */
 
+/dts-v1/;
+
 #include "qcom-msm8909-pm8909.dtsi"
 
 #include <dt-bindings/gpio/gpio.h>
