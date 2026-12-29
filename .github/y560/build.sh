@@ -78,7 +78,7 @@ case $TARGET in
         done
         export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
         if [[ $TARGET == dtb ]]; then
-            dtc -I arch/arm/boot/dts/qcom -I include/dt-bindings \
+            dtc -i arch/arm/boot/dts/qcom -i include/dt-bindings \
                 -O dtb -o "$work/$dtb" "arch/arm/boot/dts/qcom/$dtb.dts"
             validate_dtb "$work/$dtb"
             cp "$work/$dtb" "$out/"
