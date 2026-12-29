@@ -78,8 +78,9 @@ case $TARGET in
         done
         export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
         if [[ $TARGET == dtb ]]; then
+            dts_src="qcom-msm8909-huawei-y560.dts"
             dtc -i arch/arm/boot/dts/qcom -i include/dt-bindings \
-                -O dtb -o "$work/$dtb" "arch/arm/boot/dts/qcom/$dtb.dts"
+                -O dtb -o "$work/$dtb" "arch/arm/boot/dts/qcom/$dts_src"
             validate_dtb "$work/$dtb"
             cp "$work/$dtb" "$out/"
         elif [[ $TARGET == kernel ]]; then
