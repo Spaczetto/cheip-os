@@ -1,0 +1,66 @@
+diff --git a/kernel/main.c b/kernel/main.c
+--- a/kernel/main.c
++++ b/kernel/main.c
+@@ -158,9 +158,6 @@
+-	// initialize the target
+-	dprintf(SPEW, "initializing target\n");
+-	target_init();
+-
+-	dprintf(SPEW, "calling apps_init()\n");
+-	apps_init();
++	/* Dedicated Y560 observer: bypass storage, keys, vibrator and aboot. */
++	extern void y560_probe(void);
++	y560_probe();
+ 
+ 	return 0;
+ }
+diff --git a/app/aboot/rules.mk b/app/aboot/rules.mk
+--- a/app/aboot/rules.mk
++++ b/app/aboot/rules.mk
+@@ -1,2 +1,3 @@
+ LOCAL_DIR := $(GET_LOCAL_DIR)
++OBJS += $(LOCAL_DIR)/y560.o
+ 
+diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
+--- a/app/aboot/aboot.c
++++ b/app/aboot/aboot.c
+@@ -5780,3 +5780,1 @@
+-APP_START(aboot)
+-	.init = aboot_init,
+-APP_END
++/* No registered aboot application in the standalone power observer. */
+diff --git a/lk2nd/project/lk2nd.mk b/lk2nd/project/lk2nd.mk
+--- a/lk2nd/project/lk2nd.mk
++++ b/lk2nd/project/lk2nd.mk
+@@ -10,5 +10,5 @@
+-ifneq ($(ENABLE_FBCON_DISPLAY_MSG),1)
+-MODULES += $(if $(filter $(MODULES), lk2nd/display), lk2nd/device/menu)
+-endif
++MODULES := $(filter-out lk2nd/boot lk2nd/fastboot lk2nd/fastboot/debug,$(MODULES))
++DEFINES := $(filter-out PON_VIB_SUPPORT=1 WITH_DEBUG_UART=1,$(DEFINES))
++PANIC_REBOOT_MODE := NO_REBOOT
+ 
+ # Use part of the "boot" partition for the lk2nd boot image. The real Android
+diff --git a/arch/arm/system-onesegment.ld b/arch/arm/system-onesegment.ld
+--- a/arch/arm/system-onesegment.ld
++++ b/arch/arm/system-onesegment.ld
+@@ -54,15 +54,15 @@
+ 		__dt_update_start = .;
+-		KEEP (*(.dt_update))
++		*(.dt_update)
+ 		__dt_update_end = .;
+ 		. = ALIGN(4);
+ 		__fastboot_init_start = .;
+-		KEEP (*(.fastboot_init))
++		*(.fastboot_init)
+ 		__fastboot_init_end = .;
+ 		. = ALIGN(4);
+ 		__lk2nd_init_start = .;
+-		KEEP (*(.lk2nd_init))
++		*(.lk2nd_init)
+ 		__lk2nd_init_end = .;
+ 		. = ALIGN(4);
+ 		__lk2nd_device_init_start = .;
+-		KEEP (*(.lk2nd_device_init))
++		*(.lk2nd_device_init)
+ 		__lk2nd_device_init_end = .;

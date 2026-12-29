@@ -27,6 +27,13 @@ The first RAM test used an older image missing this profile: the menu appeared
 but volume navigation failed. A second RAM test confirmed both navigation
 keys on GPIO 90/91 with the dedicated profile. This tested lk2nd only.
 
+## Standalone power observer (untested)
+
+The manual `power` target produces a [screen-only observer](power/README.md)
+for reviewing inherited PM8909 settings. It cannot load Linux. A missing
+or unresponsive screen can require independent physical recovery. Keep the
+image offline until the risks and recovery procedure have been reviewed.
+
 ## Separate RAM diagnostic (untested)
 
 `diagnostic/` is a standalone experiment for the fork's manual `diagnostic`

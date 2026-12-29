@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/* Standalone screen-only observer for a physically identified Y560-L01. */
+#include <debug.h>
+#include <arch/ops.h>
+#include <bits.h>
+#include <board.h>
+#include <kernel/thread.h>
+#include <libfdt.h>
+#include <platform.h>
+#include <platform/clock.h>
+#include <platform/iomap.h>
+#include <reg.h>
+#include <spmi.h>
+#include <stdlib.h>
+#include <string.h>
+#include <lk2nd/util/mmu.h>
+#include "../../lk2nd/device/device.h"
+#include "observer.h"
+
+#if !SPMI_CORE_V2 || !MDP3 || !WITH_LK2ND_DEVICE_2ND || WITH_DEBUG_UART || \
+	PON_VIB_SUPPORT || ENABLE_NANDWRITE || WITH_LK2ND_BOOT || WDOG_SUPPORT
+#error Unexpected Y560 observer build
+#endif
+
+extern unsigned font5x12[]; /* dev/fbcon/font5x12.h, Android Open Source Project */
+static uint8_t *screen;
+static unsigned pitch, bytes;
+
+static int setup_screen(void)
+{
+	static const unsigned bpp[] = {3, 2, 4, 0};
+	const void *tree;
+	int node;
+	uint32_t base, config;
+
+	if (board_platform_id() != 245 || board_hardware_id() != 11 ||
+	    board_hardware_subtype() != 8)
+		return 0;
+	tree = lk2nd_device2nd_init();
+	if (!tree || !lk2nd_dev.panel.name || strcmp(lk2nd_dev.panel.name,
+	    "qcom,dsi_panel_hx8379c_txd_hsd4p5_fwvga_video"))
+		return 0;
+	node = fdt_path_offset(tree, "/lk2nd/huawei-y560");
+	if (node < 0 || fdt_node_check_compatible(tree, node, "huawei,y560") ||
+	    !(readl(MDP_GDSCR) & GDSC_POWER_ON_BIT))
+		return 0;
+	base = readl(MDP_DMA_P_BUF_ADDR);
+	config = readl(MDP_DMA_P_CONFIG);
+	pitch = readl(MDP_DMA_P_BUF_Y_STRIDE);
+	bytes = bpp[(config >> 25) & 3];
+	if (!valid_display(base, readl(MDP_DMA_P_SIZE), pitch, readl(MDP_DMA_P_OUT_XY),
+			   config, bytes) || !lk2nd_mmu_map_ram_dynamic("Y560", base, pitch * 854))
+		return 0;
+	screen = (uint8_t *)base;
+	memset(screen, 0, pitch * 854);
+	return 1;
+}
+
+/* Raw pitch includes padding. Limit every line to 25 18x36 character cells. */
+static void line(unsigned row, const char *text)
+{
+	unsigned n, x, y, c;
+	if (row >= 20)
+		return;
+	uint8_t *start = screen + (20 + 40 * row) * pitch;
+	memset(start, 0, pitch * 36);
+	for (n = 0; n < 25 && text[n]; n++) {
+		c = (unsigned char)text[n];
+		if (c < 32 || c > 126)
+			continue;
+		for (y = 0; y < 36; y++) {
+			unsigned bits = font5x12[(c - 32) * 2 + y / 18] >> ((y / 3 % 6) * 5);
+			for (x = 0; x < 5; x++)
+				if ((bits >> x) & 1)
+					memset(start + y * pitch + (15 + 18*n + 3*x) * bytes,
+					       255, 3 * bytes);
+		}
+	}
+}
+
+static void flush_screen(void)
+{
+	arch_clean_invalidate_cache_range((addr_t)screen, pitch * 854);
+}
+
+static void report(unsigned row, const struct sample *s)
+{
+	const uint8_t *v = s->v;
+	char buf[48];
+	if (s->failed) {
+		snprintf(buf, sizeof(buf), "ERROR AT %04x", (unsigned)s->failed);
+		line(row, buf);
+		return;
+	}
+	snprintf(buf, sizeof(buf), "USB CHG CTL  %02x %02x %02x", v[USB_RT], v[CHG_RT], v[CHG_CTL]);
+	line(row, buf);
+	snprintf(buf, sizeof(buf), "BTC TMP REF  %02x %02x %02x", v[BTC], v[TEMP], v[THERM_REF]);
+	line(row+1, buf);
+	snprintf(buf, sizeof(buf), "TIM MAX EOC  %02x %02x %02x", v[TIMER_EN], v[TIMER_MAX], v[EOC]);
+	line(row+2, buf);
+	snprintf(buf, sizeof(buf), "CWD BDN PWD  %02x %02x %02x", v[CHG_WD], v[BOOT_DONE], v[PON_WD]);
+	line(row+3, buf);
+	snprintf(buf, sizeof(buf), "REV PS EN RB  %02x %02x %02x %02x", v[PON_REV], v[HOLD_TYPE],
+		 v[HOLD_EN], v[REASON]);
+	line(row+4, buf);
+}
+
+void y560_probe(void);
+void y560_probe(void)
+{
+	struct sample first = {0}, later = {0}, final = {0};
+	char buf[48];
+	int mode;
+	if (!setup_screen())
+		return;
+	line(0, "Y560 P14 - UNPLUG USB");
+	snprintf(buf, sizeof(buf), "FB %08x %u %u", (unsigned)screen, pitch, bytes * 8);
+	line(1, buf);
+	line(2, "A: START / RAW HEX");
+	flush_screen();
+	capture(&first);
+	report(3, &first);
+	flush_screen();
+	if (first.failed)
+		goto stop;
+	thread_sleep(3000);
+	line(9, "B: +3s / RAW HEX");
+	capture(&later);
+	report(10, &later);
+	line(16, "PHOTO / KEEP USB OFF");
+	flush_screen();
+	if (later.failed || (later.v[USB_RT] & 2) || (later.v[CHG_RT] & 32))
+		goto stop;
+	thread_sleep(8000);
+	if (!capture(&final))
+		goto stop;
+	mode = exit_mode(&later, &final);
+	if (!mode)
+		goto stop;
+	line(17, mode == 7 ? "HARD RESET REQUEST" : "POWER OFF REQUEST");
+	flush_screen();
+	/* SoC PS_HOLD only. No PMIC writes, reboot cookie or SCM call. */
+	writel(0, MPM2_MPM_PS_HOLD);
+	thread_sleep(1000);
+stop:
+	line(17, "STOP - KEEP USB OFF");
+	flush_screen();
+	/* Return to LK idle. The operator must have independent recovery. */
+}
