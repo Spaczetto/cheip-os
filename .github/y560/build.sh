@@ -26,7 +26,7 @@ printf 'lk2nd=%s\nlinux=%s\npmaports=%s\npmbootstrap=%s\n' \
 
 checkout() {
     local url=$1 rev=$2 dir=$3
-    git clone --no-tags --quiet "$url" "$dir"
+    git clone --no-tags "$url" "$dir"
     git -C "$dir" checkout -q --detach "$rev"
     [[ $(git -C "$dir" rev-parse HEAD) == "$rev" ]]
 }
@@ -54,6 +54,7 @@ sudo apt-get install -y --no-install-recommends "${common[@]}" "${packages[@]}"
 export LC_ALL=C
 case $TARGET in
     bootloader)
+        set -x
         checkout https://github.com/msm8916-mainline/lk2nd.git "$lk_rev" "$work/lk"
         cd "$work/lk"
         git apply --check "$root/lk/cheip-sd.patch"
@@ -67,6 +68,7 @@ case $TARGET in
         img=build-lk2nd-msm8909/lk2nd.img
         python3 "$ci/verify-boot.py" "$img"
         cp "$img" "$out/lk2nd-huawei-y560.img"
+        set +x
         ;;
     dtb|kernel)
         checkout https://github.com/msm8916-mainline/linux.git "$linux_rev" "$work/linux"
