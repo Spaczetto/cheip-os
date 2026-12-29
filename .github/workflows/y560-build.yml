@@ -1,0 +1,79 @@
+name: Huawei Y560-L01
+run-name: "Y560-L01: ${{ inputs.target }} (port/huawei-y560)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Unofficial ARMv7 build. Check only validates the sources."
+        type: choice
+        required: true
+        default: check
+        options: [check, bootloader, dtb, kernel, image]
+      allow_runner_setup:
+        description: "Allow privileged setup on the temporary GitHub runner for this build"
+        type: boolean
+        default: false
+      save_artifacts:
+        description: "Store build outputs and logs after checking storage allowance (ignored for check)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: huawei-y560
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Spaczetto/cheip-os' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.target == 'check' && 5 || inputs.target == 'image' && 240 || inputs.target == 'kernel' && 90 || 20 }}
+    env:
+      TARGET: ${{ inputs.target }}
+      ALLOW_SETUP: ${{ inputs.allow_runner_setup }}
+    steps:
+      - name: Load the fork's CI scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/y560
+          path: ci
+      - name: Load the isolated device branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/port/huawei-y560
+          persist-credentials: false
+          path: port
+      - name: Validate inputs and build the selected component
+        shell: bash
+        run: |
+          mkdir -p logs out
+          git -C port rev-parse HEAD > logs/port-revision.txt
+          git -C ci rev-parse HEAD > logs/ci-revision.txt
+          echo "Port: $(cat logs/port-revision.txt)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$TARGET" == image ]]; then
+            # Keep raw package and installation logs off public artifacts.
+            bash ci/.github/y560/build.sh
+          else
+            bash ci/.github/y560/build.sh 2>&1 | tee logs/build.log
+          fi
+      - name: Save diagnostic logs even on failure
+        if: always() && inputs.target != 'check' && inputs.save_artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: y560-${{ inputs.target }}-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: logs/
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Save verified build outputs
+        if: success() && inputs.target != 'check' && inputs.save_artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: y560-${{ inputs.target }}-unofficial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

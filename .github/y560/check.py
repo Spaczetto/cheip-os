@@ -1,0 +1,58 @@
+"""Check the Y560 build inputs without installing tools or compiling anything."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def check(target):
+    device = Path("devices/huawei-y560")
+    require(not device.is_symlink(), "Unexpected device directory symlink")
+    subprocess.run(["python3", "tools/device_check.py", str(device)], check=True)
+    spec = json.loads((device / "device.json").read_text())
+    for key, value in {"arch": "armv7", "pmos_device": "qcom-msm8909", "install": "sd",
+                       "codename": "huawei-y560"}.items():
+        require(spec.get(key) == value, f"Expected {key}={value}")
+    for path in device.rglob("*"):
+        require(not path.is_symlink(), f"Unexpected symlink: {path}")
+        require(path.suffix.lower() not in {
+            ".img", ".dtb", ".bin", ".fw", ".mbn", ".zip", ".apk", ".rsa", ".pem", ".key",
+        }, f"Do not include private material or binaries: {path}")
+    require(Path("lk/cheip-sd.patch").is_file(), "Missing upstream Cheip SD patch")
+    for file in ("scripts/cross-shell.sh", "scripts/cross-sysroot.sh", "scripts/pmaports-cheip.sh"):
+        subprocess.run(["sh", "-n", file], check=True)
+    boot = sorted((device / "boot").glob("[0-9][0-9][0-9][0-9]-*.patch"))
+    kernel = sorted((device / "kernel").glob("[0-9][0-9][0-9][0-9]-*.patch"))
+    for patch in boot + kernel:
+        subprocess.run(["git", "apply", "--stat", str(patch)], check=True)
+        for line in patch.read_text().splitlines():
+            if line.startswith("+"):
+                require(not re.search(r"qcom,btc-disabled|cfg_btc_disabled\s*=\s*(true|1)", line),
+                        f"Review battery protection in {patch}")
+    ready = {
+        "bootloader": any(re.search(r'^\+\s*compatible\s*=\s*"huawei,y560"', p.read_text(), re.M)
+                          for p in boot),
+        "dtb": any("+++ b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts\n"
+                   in p.read_text() for p in kernel),
+    }
+    config = device / "kernel/config-additions"
+    ready["kernel"] = ready["dtb"] and config.is_file() and bool(config.read_text().strip())
+    ready["image"] = ready["kernel"] and (device / "build/prepare-aports.sh").is_file()
+    print("Source checks only. No hardware functionality has been tested.")
+    for name, available in ready.items():
+        print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
+    if target != "check":
+        require(ready[target], f"Missing Y560-L01 files for {target}; refusing a generic build.")
+        require(target != "image", "SD build locked pending package, runner and first-boot safety review.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image"])
+    check(parser.parse_args().target)

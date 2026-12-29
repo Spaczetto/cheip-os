@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Sourced by build.sh in the disposable GitHub runner only.
+[[ ${GITHUB_ACTIONS:-} == true && ${TARGET:-} == image && ${ALLOW_SETUP:-} == true ]] || exit 1
+ports=$work/pmaports
+pmb=$work/pmbootstrap
+checkout https://gitlab.nura.eco/nura/pmbootstrap.git "$pmb_rev" "$pmb"
+checkout https://gitlab.nura.eco/nura/pmaports.git "$ports_rev" "$ports"
+export PMB_CHANNELS_CFG="$ports/channels.cfg"
+python3 tools/patch_pmbootstrap.py "$pmb"
+export XDG_CONFIG_HOME="$work/config"
+mkdir -p "$work/bin" "$work/state" "$XDG_CONFIG_HOME"
+# The pinned pmbootstrap requires its work version even for a fresh empty directory.
+printf '9\n' > "$work/state/version"
+ln -s "$pmb/pmbootstrap.py" "$work/bin/pmbootstrap"
+export PATH="$work/bin:$PATH"
+cat > "$XDG_CONFIG_HOME/pmbootstrap_v3.cfg" <<EOF
+[pmbootstrap]
+aports = $ports
+work = $work/state
+user = cheip
+hostname = cheip-y560
+device = qcom-msm8909
+boot_size = 512
+service_manager = openrc
+ssh_keys = False
+EOF
+[[ $(pmbootstrap config device) == qcom-msm8909 ]]
+
+# The device hook adds the same numbered patches and config used in the
+# standalone kernel build to the pinned Nura APKBUILD and selects only Y560.
+bash "$dev/build/prepare-aports.sh" "$ports" "$root"
+kdir=$ports/device/testing/$kernel_pkg
+grep -qx 'pkgver=6.12.1' "$kdir/APKBUILD"
+grep -Fq 'qcom-msm8909-huawei-y560' "$ports/device/testing/device-qcom-msm8909/deviceinfo"
+for patch in "$dev"/kernel/[0-9][0-9][0-9][0-9]-*.patch; do
+    cmp "$patch" "$kdir/$(basename "$patch")"
+    grep -Fq "$(basename "$patch")" "$kdir/APKBUILD"
+done
+pmbootstrap checksum "$kernel_pkg" device-qcom-msm8909
+pmbootstrap build --force --arch armv7 "$kernel_pkg" device-qcom-msm8909
+
+# Use the project's ARMv7 cross-build and the software-capable device feature.
+ver=$(tr -d '[:space:]' < RELEASE)
+[[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+sed -i "0,/^version = .*/s//version = \"$ver\"/" shell/Cargo.toml
+export CHEIP_ARCH=armv7 CHEIP_FEATURES=device
+rustup target add armv7-unknown-linux-musleabihf
+sh scripts/cross-sysroot.sh "$work/sysroot"
+mkdir -p prebuilt
+sh scripts/cross-shell.sh "$work/sysroot" prebuilt/cheip-shell-armv7 strip
+git add -f -- prebuilt/cheip-shell-armv7 shell/Cargo.toml shell/Cargo.lock
+# pmaports-cheip.sh archives HEAD. This commit exists only on the runner.
+git -c user.name=CI -c user.email=ci@example.invalid commit -m "Stage ARMv7 shell for packaging"
+sh scripts/pmaports-cheip.sh "$ports"
+
+# Keep test images separate from official updates. pmbootstrap signs local
+# packages with its own ephemeral key. No GitHub secrets or SSH service.
+ui=$ports/cheip/postmarketos-ui-cheip
+sed -i '/^repo=/d; /\/etc\/apk\/repositories/d' "$ui/postmarketos-ui-cheip.post-install"
+sed -i 's/ waydroid / /' "$ui/APKBUILD"
+sed -i '/keys\/claude-dev.pub/d; /system\/cheip-remote /d; /firmware\/WCNSS_/d;
+    /if \[ "\$CARCH" = armv7 \]; then/,/^[[:space:]]*fi$/d;
+    /for f in a330_pm4.fw/,/^[[:space:]]*done$/d' "$ports/cheip/cheip-shell/APKBUILD"
+sh -n "$ports/cheip/cheip-shell/APKBUILD"
+openssl genrsa -out "$work/test-signing.rsa" 2048
+openssl rsa -in "$work/test-signing.rsa" -pubout -out "$ui/cheip-os.rsa.pub"
+pmbootstrap checksum postmarketos-ui-cheip cheip-shell
+pmbootstrap build --arch armv7 cheip-shell postmarketos-ui-cheip
+password=$(openssl rand -hex 24)
+echo "::add-mask::$password"
+pmbootstrap -y install --no-split --no-sparse --filesystem ext4 --no-sshd --password "$password"
+unset password
+pmbootstrap export "$work/export"
+image=$(readlink -e "$work/export/qcom-msm8909.img")
+[[ -f $image && ! -b $image ]]
+python3 "$ci/check-image.py" "$image" "$work" "$dtb"
+validate_dtb "$work/$dtb"
+cp "$work/$dtb" "$out/"
+# A public fork must not upload the filesystem before redistribution review.
+sha256sum "$image" | cut -d ' ' -f1 > "$out/sd-image.sha256"
