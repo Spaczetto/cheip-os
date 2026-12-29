@@ -49,6 +49,7 @@ validate_dtb() {
 common=(device-tree-compiler libfdt-dev)
 case $TARGET in
     bootloader) packages=(gcc-arm-none-eabi) ;;
+    power) packages=(gcc-arm-none-eabi age) ;;
     diagnostic) packages=(gcc-arm-none-eabi gcc-arm-linux-gnueabihf linux-libc-dev-armhf-cross
                           clang lld llvm bc bison flex libssl-dev libelf-dev age) ;;
     dtb|kernel) packages=(gcc-arm-linux-gnueabihf clang lld llvm bc bison flex libssl-dev libelf-dev dwarves zstd lz4) ;;
@@ -117,6 +118,9 @@ case $TARGET in
         ;;
     diagnostic)
         source "$ci/diagnostic.sh"
+        ;;
+    power)
+        source "$ci/power.sh"
         ;;
 esac
 cd "$out"

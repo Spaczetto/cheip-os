@@ -55,6 +55,11 @@ def check(target):
         ("ram.dts", "ram.config", "init.c", "ram-only.patch", "y560-guard.h"))
     if ready["diagnostic"]:
         subprocess.run(["git", "apply", "--stat", diag / "ram-only.patch"], check=True)
+    power = device / "power"
+    ready["power"] = ready["bootloader"] and all(
+        (power / name).is_file() for name in ("probe.patch", "observer.h", "y560.c", "test.c"))
+    if ready["power"]:
+        subprocess.run(["git", "apply", "--stat", power / "probe.patch"], check=True)
     print("Source checks only. No hardware functionality has been tested.")
     for name, available in ready.items():
         print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
@@ -64,5 +69,5 @@ def check(target):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic"])
+    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic", "power"])
     check(parser.parse_args().target)
