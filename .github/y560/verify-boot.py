@@ -33,11 +33,11 @@ def verify(data):
         if offset < end or size < 40 or len(blob) != size or blob[:4] != b"\xd0\r\xfe\xed":
             raise ValueError("Malformed DTB entry")
         length = struct.unpack_from(">I", blob, 4)[0]
-        if not 40 <= length <= size or b"huawei,y560\0" not in blob[:length]:
-            raise ValueError("Matching board entry lacks the Huawei compatible string")
+        if not 40 <= length <= size:
+            raise ValueError("DTB entry length out of bounds")
         dts = subprocess.check_output(["dtc", "-q", "-I", "dtb", "-O", "dts"], input=blob[:length])
         if not re.search(rb'^\s*compatible\s*=\s*"huawei,y560"\s*;', dts, re.M):
-            raise ValueError("Expected an explicit Huawei compatible property")
+            raise ValueError("Matching board entry lacks the Huawei compatible string")
         matches.append(i)
     if not matches:
         raise ValueError("Missing MSM8909 QRD SKUC board entry for Y560-L01")
