@@ -43,7 +43,7 @@ def check(target):
     }
     config = device / "kernel/config-additions"
     ready["kernel"] = ready["dtb"] and config.is_file() and bool(config.read_text().strip())
-    ready["image"] = ready["kernel"] and (device / "build/prepare-aports.sh").is_file()
+    ready["image"] = ready["kernel"] and (device / "kernel/build/prepare-aports.sh").is_file()
     print("Source checks only. No hardware functionality has been tested.")
     for name, available in ready.items():
         print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
