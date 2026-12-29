@@ -168,16 +168,16 @@
 
 &pm8909_bms {
 	monitored-battery = <&bat>;
-	power-supplies = <&pm8909_charger>;
+	/* No charger status: capacity and charging state are unreliable. */
 	status = "okay";
 };
 
 &pm8909_charger {
-	qcom,fast-charge-safe-current = <630000>;
-	qcom,fast-charge-safe-voltage = <4300000>;
+	/* The pinned LBC driver clears the hardware charge timeout on probe. */
+	status = "disabled";
+};
 
-	monitored-battery = <&bat>;
-
+&pm8909_usbin {
 	status = "okay";
 };
 
@@ -207,12 +207,12 @@
 };
 
 &usb {
-	extcon = <&pm8909_charger>;
+	extcon = <&pm8909_usbin>;
 	status = "okay";
 };
 
 &usb_hs_phy {
-	extcon = <&pm8909_charger>;
+	extcon = <&pm8909_usbin>;
 };
 
 &wcnss {

@@ -32,6 +32,12 @@ and the unverified touch binding. This does not restrict vendor bootloader
 or fastboot access. Charger settings, battery data, regulators and the
 framebuffer layout still require board-level review before any Linux boot.
 
+The pinned `pm8916_lbc` driver clears the hardware charge timeout at probe.
+This tree leaves that driver unbound and uses `pm8909_usbin` for USB cable
+detection. It cannot establish the state left by earlier firmware. Do not rely
+on charging, the reported charge state or the battery percentage. Builds
+through `2dc04da` still enable the LBC driver and must not be booted.
+
 The [archived Nura port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/archived/device-huawei-y560)
 uses a vendor 3.10 kernel. The intended base is the [generic MSM8909 port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/testing/device-qcom-msm8909)
 with a dedicated board description. Use the [L01 sources](https://github.com/KonstaT/android_kernel_huawei_msm8909/blob/77c6e77f178876ab80ee9ae8288ae78a753cf3d3/arch/arm/boot/dts/qcom/yep-msm8909-y560-l01-base.dtsi)
