@@ -77,7 +77,12 @@ case $TARGET in
             git apply "$patch"
         done
         export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
-        if [[ $TARGET == kernel ]]; then
+        if [[ $TARGET == dtb ]]; then
+            dtc -I arch/arm/boot/dts/qcom -I include/dt-bindings \
+                -O dtb -o "$work/$dtb" "arch/arm/boot/dts/qcom/$dtb.dts"
+            validate_dtb "$work/$dtb"
+            cp "$work/$dtb" "$out/"
+        elif [[ $TARGET == kernel ]]; then
             export LLVM=1
             cfg=config-postmarketos-qcom-msm8916.armv7
             url="https://gitlab.nura.eco/api/v4/projects/226/repository/files/device%2Ftesting%2F${kernel_pkg}%2F${cfg}/raw?ref=$ports_rev"
