@@ -14,8 +14,8 @@
  * NOTE: All features are untested under Cheip OS. This is a first-stage DT
  * for compilation and boot verification only.
  *
- * Do NOT carry over qcom,btc-disabled (hardware thermal comparator disable
- * from the old vendor driver). Keep charging and thermal protections.
+ * Do NOT carry over the battery temperature comparator disable setting
+ * from the old vendor driver. Keep charging and thermal protections enabled.
  */
 
 #include "qcom-msm8909-pm8909.dtsi"

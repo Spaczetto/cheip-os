@@ -1,18 +1,6 @@
-diff --git a/arch/arm/boot/dts/qcom/Makefile b/arch/arm/boot/dts/qcom/Makefile
-index eac9a0dc3..8e22b8e31 100644
---- a/arch/arm/boot/dts/qcom/Makefile
-+++ b/arch/arm/boot/dts/qcom/Makefile
-@@ -37,6 +37,7 @@ dtb-$(CONFIG_ARCH_QCOM) += \
- 	qcom-msm8909-lenovo-lxf-p5100.dtb \
- 	qcom-msm8909-nokia-leo.dtb \
- 	qcom-msm8909-nokia-sparkler.dtb \
-+	qcom-msm8909-huawei-y560.dtb \
- 	qcom-msm8909-zte-sapphire.dtb \
- 	qcom-msm8916-samsung-e5.dtb \
- 	qcom-msm8916-samsung-e7.dtb \
 diff --git a/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts
 new file mode 100644
-index 000000000..620b959d7
+index 000000000..9c1338004
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts
 @@ -0,0 +1,348 @@
@@ -32,8 +20,8 @@ index 000000000..620b959d7
 + * NOTE: All features are untested under Cheip OS. This is a first-stage DT
 + * for compilation and boot verification only.
 + *
-+ * Do NOT carry over qcom,btc-disabled (hardware thermal comparator disable
-+ * from the old vendor driver). Keep charging and thermal protections.
++ * Do NOT carry over the battery temperature comparator disable setting
++ * from the old vendor driver. Keep charging and thermal protections enabled.
 + */
 +
 +#include "qcom-msm8909-pm8909.dtsi"
