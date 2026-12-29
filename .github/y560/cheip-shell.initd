@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+# Engineering image only. No charger overrides, firmware probing or growpart.
+name="Cheip OS shell"
+supervisor=supervise-daemon
+command=/usr/libexec/cheip/cheip-session
+command_user=cheip
+respawn_delay=5
+respawn_max=3
+export SLINT_BACKEND=linuxkms-software
+export HOME=/home/cheip
+
+depend() {
+    need localmount dbus
+    after udev
+}
+
+start_pre() {
+    local group
+    for group in video input tty; do
+        addgroup cheip "$group" || return 1
+    done
+    checkpath -d -m 0700 -o cheip "/run/user/$(id -u cheip)" || return 1
+    if command -v plymouth >/dev/null; then
+        plymouth quit --retain-splash || true
+    fi
+}

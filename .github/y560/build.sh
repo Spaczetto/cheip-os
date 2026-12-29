@@ -48,7 +48,7 @@ common=(device-tree-compiler libfdt-dev)
 case $TARGET in
     bootloader) packages=(gcc-arm-none-eabi) ;;
     dtb|kernel) packages=(gcc-arm-linux-gnueabihf clang lld llvm bc bison flex libssl-dev libelf-dev dwarves zstd lz4) ;;
-    image) packages=(kpartx openssl xz-utils fdisk e2fsprogs) ;;
+    image) packages=(kpartx openssl xz-utils fdisk e2fsprogs age) ;;
     *) exit 2 ;;
 esac
 sudo apt-get update -qq

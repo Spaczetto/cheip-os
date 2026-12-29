@@ -15,9 +15,13 @@ on:
         type: boolean
         default: false
       save_artifacts:
-        description: "Store build outputs and logs after checking storage allowance (ignored for check)"
+        description: "Store public artifacts. For image, encrypt the filesystem to the recipient below."
         type: boolean
         default: false
+      image_recipient:
+        description: "For saved images only: public age1 recipient. Never enter a private key."
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ jobs:
     env:
       TARGET: ${{ inputs.target }}
       ALLOW_SETUP: ${{ inputs.allow_runner_setup }}
+      SAVE_ARTIFACTS: ${{ inputs.save_artifacts }}
     steps:
       - name: Load the fork's CI scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

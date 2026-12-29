@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Sourced by build.sh in the disposable GitHub runner only.
 [[ ${GITHUB_ACTIONS:-} == true && ${TARGET:-} == image && ${ALLOW_SETUP:-} == true ]] || exit 1
+if [[ $SAVE_ARTIFACTS == true ]]; then
+    recipient=$(jq -er '.inputs.image_recipient | select(test("^age1[a-z0-9]{58}$"))' "$GITHUB_EVENT_PATH")
+    age -r "$recipient" </dev/null >/dev/null
+fi
 ports=$work/pmaports
 pmb=$work/pmbootstrap
 checkout https://gitlab.nura.eco/nura/pmbootstrap.git "$pmb_rev" "$pmb"
@@ -45,10 +49,19 @@ ver=$(tr -d '[:space:]' < RELEASE)
 sed -i "0,/^version = .*/s//version = \"$ver\"/" shell/Cargo.toml
 export CHEIP_ARCH=armv7 CHEIP_FEATURES=device
 rustup target add armv7-unknown-linux-musleabihf
-sh scripts/cross-sysroot.sh "$work/sysroot"
+# Reuse the apk.static that pmbootstrap verified, with its pinned Alpine keys.
+[[ -x $work/state/apk.static ]]
+mkdir -p "$work/sysroot/etc/apk/keys"
+cp "$pmb"/pmb/data/keys/alpine-*.rsa.pub "$work/sysroot/etc/apk/keys/"
+sed -e '/^curl /d' -e 's@/tmp/sbin/apk.static@"$PMB_APK"@' \
+    -e 's/ --allow-untrusted / /' scripts/cross-sysroot.sh > "$work/sysroot.sh"
+grep -q '^sudo "\$PMB_APK" ' "$work/sysroot.sh"
+if grep -q -- '--allow-untrusted' "$work/sysroot.sh"; then exit 1; fi
+PMB_APK="$work/state/apk.static" sh "$work/sysroot.sh" "$work/sysroot"
 mkdir -p prebuilt
 sh scripts/cross-shell.sh "$work/sysroot" prebuilt/cheip-shell-armv7 strip
-git add -f -- prebuilt/cheip-shell-armv7 shell/Cargo.toml shell/Cargo.lock
+cp "$ci/cheip-shell.initd" system/cheip-shell.initd
+git add -f -- prebuilt/cheip-shell-armv7 shell/Cargo.toml shell/Cargo.lock system/cheip-shell.initd
 # pmaports-cheip.sh archives HEAD. This commit exists only on the runner.
 git -c user.name=CI -c user.email=ci@example.invalid commit -m "Stage ARMv7 shell for packaging"
 sh scripts/pmaports-cheip.sh "$ports"
@@ -56,9 +69,18 @@ sh scripts/pmaports-cheip.sh "$ports"
 # Keep test images separate from official updates. pmbootstrap signs local
 # packages with its own ephemeral key. No GitHub secrets or SSH service.
 ui=$ports/cheip/postmarketos-ui-cheip
-sed -i '/^repo=/d; /\/etc\/apk\/repositories/d' "$ui/postmarketos-ui-cheip.post-install"
+cat > "$ui/postmarketos-ui-cheip.post-install" <<'EOF'
+#!/bin/sh
+set -e
+sed -i 's/^tty1::/#tty1::/' /etc/inittab
+rc-update add cheip-shell default
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$ports/cheip/cheip-shell/cheip-shell.post-install"
 sed -i 's/ waydroid / /' "$ui/APKBUILD"
 sed -i '/keys\/claude-dev.pub/d; /system\/cheip-remote /d; /firmware\/WCNSS_/d;
+    /system\/cheip-\(charge\|bootcheck\|firmware\|usb\|bootfix\|apk-hook\)/d;
+    /system\/cheip.doas.conf/d;
+    s/ dropbear / /; s/ cloud-utils-growpart / /;
     /if \[ "\$CARCH" = armv7 \]; then/,/^[[:space:]]*fi$/d;
     /for f in a330_pm4.fw/,/^[[:space:]]*done$/d' "$ports/cheip/cheip-shell/APKBUILD"
 sh -n "$ports/cheip/cheip-shell/APKBUILD"
@@ -71,39 +93,21 @@ echo "::add-mask::$password"
 pmbootstrap -y install --no-split --no-sparse --filesystem ext4 --no-sshd --password "$password"
 unset password
 pmbootstrap export "$work/export"
-image=$(readlink -e "$work/export/qcom-msm8909.img")
-[[ -f $image && ! -b $image ]]
-
-# Prepare the boot partition for lk2nd: copy kernel, initramfs and DTB under
-# stable names, and write an explicit extlinux.conf that check-image.py can
-# verify and lk2nd can boot. pmbootstrap's own extlinux.conf uses fdtdir and
-# does not match the single-entry format expected below.
-start=$(sfdisk -d "$image" | awk -F'[=,]' '/^.*1 :/ {gsub(/ /,"",$2); print $2; exit}')
-size=$(sfdisk -d "$image" | awk -F'[=,]' '/^.*1 :/ {gsub(/ /,"",$4); print $4; exit}')
-tmp_boot=$(mktemp -d)
-dd if="$image" of="$tmp_boot/boot.ext2" bs=512 skip="$start" count="$size" status=none
-
-debugfs -w -R "write $work/export/vmlinuz /zImage" "$tmp_boot/boot.ext2" 2>/dev/null || true
-debugfs -w -R "write $work/export/initramfs /initrd" "$tmp_boot/boot.ext2" 2>/dev/null || true
-debugfs -w -R "write $work/$dtb /$dtb" "$tmp_boot/boot.ext2" 2>/dev/null || true
-
-cat > "$tmp_boot/extlinux.conf" <<EOF
-default cheip-y560
-label cheip-y560
-    linux /zImage
-    initrd /initrd
-    fdt /$dtb
-    append earlycon console=ttyMSM0,115200 root=/dev/mmcblk1p2 rootwait rw
-EOF
-
-debugfs -w -R "rm /extlinux/extlinux.conf" "$tmp_boot/boot.ext2" 2>/dev/null || true
-debugfs -w -R "mkdir /extlinux" "$tmp_boot/boot.ext2" 2>/dev/null || true
-debugfs -w -R "write $tmp_boot/extlinux.conf /extlinux/extlinux.conf" "$tmp_boot/boot.ext2"
-dd if="$tmp_boot/boot.ext2" of="$image" bs=512 seek="$start" conv=notrunc status=none
-rm -rf "$tmp_boot"
-
+image=$work/cheip-y560.img
+[[ -f $work/export/qcom-msm8909.img ]]
+cp --sparse=always "$work/export/qcom-msm8909.img" "$image"
+validate_dtb "$work/export/dtbs/$dtb"
+python3 "$ci/check-image.py" "$image" "$work" "$dtb" --prepare
 python3 "$ci/check-image.py" "$image" "$work" "$dtb"
 validate_dtb "$work/$dtb"
-cp "$work/$dtb" "$out/"
-# A public fork must not upload the filesystem before redistribution review.
-sha256sum "$image" | cut -d ' ' -f1 > "$out/sd-image.sha256"
+(cd "$work" && sha256sum cheip-y560.img) > "$out/sd-image.sha256"
+if [[ $SAVE_ARTIFACTS == true ]]; then
+    # Artifact downloads on a public fork are public. Keep all plaintext in work.
+    archive=cheip-y560.img.xz.age
+    xz -T2 -6 -c "$image" | age -r "$recipient" -o "$work/$archive"
+    [[ $(stat -c %s "$work/$archive") -le 440401920 ]] || {
+        echo "Encrypted image exceeds the 420 MiB storage cap." >&2
+        exit 1
+    }
+    mv "$work/$archive" "$out/"
+fi
