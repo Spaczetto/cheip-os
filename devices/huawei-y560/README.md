@@ -27,10 +27,13 @@ The first RAM test used an older image missing this profile: the menu appeared
 but volume navigation failed. A second RAM test confirmed both navigation
 keys on GPIO 90/91 with the dedicated profile. This tested lk2nd only.
 
-## Standalone power observer (untested)
+## Standalone power observer (P15 untested)
 
 The manual `power` target produces a [screen-only observer](power/README.md)
-for reviewing inherited PM8909 settings. It cannot load Linux. A missing
+for reviewing inherited PM8909 settings. The previous P14 observer showed
+two sets of readings and stopped with USB valid and fast charge asserted
+on the test handset. P15 tracks the two signals separately. It always
+leaves the final result on screen and cannot load Linux. A missing
 or unresponsive screen can require independent physical recovery. Keep the
 image offline until the risks and recovery procedure have been reviewed.
 

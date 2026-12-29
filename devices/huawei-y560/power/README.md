@@ -1,4 +1,4 @@
-# Y560-L01 PM8909 observer (P14)
+# Y560-L01 PM8909 observer (P15)
 
 Experimental, AI-assisted, untested on hardware. Never flash this image.
 Only for a physically identified Y560-L01. The board and panel checks
@@ -19,13 +19,15 @@ The operator must be able to disconnect USB immediately after transfer,
 recover independently of the display and software, and supervise the
 entire experiment. The inherited charging state is unknown, even during
 transfer. No temperature monitoring is provided. Disconnecting USB data
-alone does not remove power. No automatic exit is guaranteed.
+alone does not remove power. P15 cannot switch off or reboot the handset.
+Plan independent physical recovery before any test.
 
 ## Screen
 
-`FB` shows address (hex), byte pitch and bits per pixel (decimal). A and B
-are samples on entry and about three seconds later. Each row contains raw
-hexadecimal bytes, in order, from PMIC slave 0:
+`FB` shows address (hex), byte pitch and bits per pixel (decimal). A is
+the initial reading. B updates after each sample, with elapsed LK time
+in milliseconds. Each row contains raw hexadecimal bytes, in order, from
+PMIC slave 0:
 
 | Screen | Addresses | Meaning |
 |---|---|---|
@@ -35,21 +37,46 @@ hexadecimal bytes, in order, from PMIC slave 0:
 | CWD BDN PWD | 1065 1642 0857 | Charger watchdog, boot done, PON watchdog enable register |
 | REV PS EN RB | 0801 085a 085b 088f | PON revision, PS_HOLD type and enable, reboot reason |
 
-`ERROR AT` identifies a failed read or identity check; `ffff` indicates
-an unsupported arbiter version. Data are discarded for that sample.
+`ERROR` gives the register and failure category: version, missing or
+duplicate mapping, observer configuration, bus status, timeout or wrong
+identity. `ffff` indicates an unsupported arbiter version. Data are
+discarded for that sample.
 `TMP` is not degrees Celsius. No byte proves that the cell is safe, that
 charging current is zero or that a watchdog will recover a hang.
 
-The observer stops on failure, invalid USB disconnect or fast charge in
-sample B. Otherwise it waits eight more seconds for a photo, then requires
-a matching final sample, clear reboot reason bits, a nonzero PON revision,
-and an enabled hard reset (7) or shutdown (4) before dropping **SoC**
-PS_HOLD. This is a single request; the actual result depends on firmware.
-On `STOP` the program returns to LK idle without a further request. An
+## Observation and stop conditions
+
+Disconnect USB as soon as the transfer finishes. The 10-second window
+allows time for the status bits to clear. It is not a request to wait
+before unplugging. `USB`, `FAST` and `BTC` show input-valid, fast-charge
+and battery comparator enable bits. `OFF ms U:… F:…` records when each
+of the first two bits was first observed clear. A dash means not observed.
+These are sample times, not precise physical cable events.
+
+The loop sleeps 500 ms between samples. If both bits clear within the
+window, the observer records a baseline and watches for 8 more seconds.
+The first later register difference is retained even if it reverses.
+`PON` describes reset configuration only. Warm reset remains blocked.
+This build never drops PS_HOLD, including in hard-reset or shutdown mode.
+
+| Screen text (Polish, ASCII) | Meaning |
+|---|---|
+| `ODLACZ KABEL TERAZ` / `NIE PODLACZAJ USB` | Disconnect now / do not reconnect |
+| `OBSERWACJA PO USB` | Both bits sampled clear, observation in progress |
+| `PROBKI` / `ZMIANA` | Valid sample count / first changed register after both bits cleared |
+| `STOP: USB + FAST`, `USB AKTYWNE`, `FAST AKTYWNE` | Indicated flag(s) still asserted at timeout |
+| `STOP: PO LIMICIE` | First observation with both flags clear arrived too late |
+| `STOP: POWROT USB` / `POWROT FAST` | A previously cleared flag returned |
+| `STOP: BLAD ODCZYTU` | Read or identity failure; see `ERROR` |
+| `STOP: PRZERWA POMIARU` / `LIMIT PROBEK` | Clock stalled or sample gap above 1 s / 40-sample cap |
+| `STOP: ZMIANA REJESTRU` / `KONIEC POMIARU` | Observation completed with / without a detected register change |
+
+`STOP` freezes the result and returns to LK idle. It is never a Linux
+boot approval. Clocks, scheduling or hardware access can stall; an
 unsupported board or framebuffer can leave the old screen unchanged.
-An independent recovery plan is mandatory. Never assume a time limit,
-long-press reset, or return to the installed OS. The installed OS and
-vendor firmware may write storage on restart.
+Never assume a hard deadline, long-press reset or automatic return to
+the installed OS. The installed OS and vendor firmware may write storage
+on restart.
 
 Register references: KonstaT `android_kernel_huawei_msm8909` at
 `77c6e77f178876ab80ee9ae8288ae78a753cf3d3`, `drivers/power/qpnp-linear-charger.c`;

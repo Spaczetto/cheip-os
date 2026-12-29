@@ -88,7 +88,10 @@ static void report(unsigned row, const struct sample *s)
 	const uint8_t *v = s->v;
 	char buf[48];
 	if (s->failed) {
-		snprintf(buf, sizeof(buf), "ERROR AT %04x", (unsigned)s->failed);
+		unsigned i;
+		for (i = 1; i < 5; i++)
+			line(row+i, "");
+		snprintf(buf, sizeof(buf), "ERROR %04x %s", (unsigned)s->failed, s->error);
 		line(row, buf);
 		return;
 	}
@@ -105,45 +108,65 @@ static void report(unsigned row, const struct sample *s)
 	line(row+4, buf);
 }
 
+static void show_trace(const struct trace *t, const struct sample *s, unsigned ms,
+		       const char *stop)
+{
+	char buf[48], usb[12] = "-", fast[12] = "-";
+	snprintf(buf, sizeof(buf), "B: +%u ms / HEX", ms);
+	line(8, buf);
+	report(9, s);
+	if (s->failed) {
+		line(14, "USB ? FAST ? BTC ?");
+	} else {
+		snprintf(buf, sizeof(buf), "USB %u FAST %u BTC %u",
+			 (s->v[USB_RT] >> 1) & 1, (s->v[CHG_RT] >> 5) & 1, s->v[BTC] >> 7);
+		line(14, buf);
+	}
+	if (t->usb_clear)
+		snprintf(usb, sizeof(usb), "%u", t->usb_clear_ms);
+	if (t->fast_clear)
+		snprintf(fast, sizeof(fast), "%u", t->fast_clear_ms);
+	snprintf(buf, sizeof(buf), "OFF ms U:%s F:%s", usb, fast);
+	line(15, buf);
+	line(16, reset_status(s));
+	if (t->changed)
+		snprintf(buf, sizeof(buf), "ZMIANA: %04x", (unsigned)t->changed);
+	else
+		snprintf(buf, sizeof(buf), "PROBKI: %u", t->count);
+	line(17, buf);
+	line(18, stop ? stop : t->watching ? "OBSERWACJA PO USB" : "ODLACZ KABEL TERAZ");
+	line(19, "NIE PODLACZAJ USB");
+	flush_screen();
+}
+
 void y560_probe(void);
 void y560_probe(void)
 {
-	struct sample first = {0}, later = {0}, final = {0};
+	struct trace trace = {0};
+	struct sample sample = {0};
 	char buf[48];
-	int mode;
+	unsigned start, n;
 	if (!setup_screen())
 		return;
-	line(0, "Y560 P14 - UNPLUG USB");
+	line(0, "Y560 P15 - ODLACZ USB");
 	snprintf(buf, sizeof(buf), "FB %08x %u %u", (unsigned)screen, pitch, bytes * 8);
 	line(1, buf);
 	line(2, "A: START / RAW HEX");
 	flush_screen();
-	capture(&first);
-	report(3, &first);
-	flush_screen();
-	if (first.failed)
-		goto stop;
-	thread_sleep(3000);
-	line(9, "B: +3s / RAW HEX");
-	capture(&later);
-	report(10, &later);
-	line(16, "PHOTO / KEEP USB OFF");
-	flush_screen();
-	if (later.failed || (later.v[USB_RT] & 2) || (later.v[CHG_RT] & 32))
-		goto stop;
-	thread_sleep(8000);
-	if (!capture(&final))
-		goto stop;
-	mode = exit_mode(&later, &final);
-	if (!mode)
-		goto stop;
-	line(17, mode == 7 ? "HARD RESET REQUEST" : "POWER OFF REQUEST");
-	flush_screen();
-	/* SoC PS_HOLD only. No PMIC writes, reboot cookie or SCM call. */
-	writel(0, MPM2_MPM_PS_HOLD);
-	thread_sleep(1000);
-stop:
-	line(17, "STOP - KEEP USB OFF");
-	flush_screen();
-	/* Return to LK idle. The operator must have independent recovery. */
+	start = current_time();
+	for (n = 0; n < MAX_SAMPLES; n++) {
+		unsigned ms;
+		const char *stop;
+		if (n)
+			thread_sleep(STEP_MS);
+		capture(&sample);
+		ms = (unsigned)current_time() - start;
+		if (!n)
+			report(3, &sample);
+		stop = update_trace(&trace, &sample, ms);
+		show_trace(&trace, &sample, ms, stop);
+		if (stop)
+			break;
+	}
+	/* All outcomes return to LK idle. No PS_HOLD, PMIC write or handoff. */
 }
