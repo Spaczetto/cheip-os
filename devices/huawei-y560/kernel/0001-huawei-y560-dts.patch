@@ -12,10 +12,9 @@ index eac9a0dc3..8e22b8e31 100644
  	qcom-msm8916-samsung-e7.dtb \
 diff --git a/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts
 new file mode 100644
-index 000000000..fd74d455f
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8909-huawei-y560.dts
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,355 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Device Tree for Huawei Y5 (Y560-L01) - Qualcomm MSM8909
@@ -56,6 +55,8 @@ index 000000000..fd74d455f
 +	};
 +
 +	chosen {
++		#address-cells = <1>;
++		#size-cells = <1>;
 +		stdout-path = "serial0";
 +
 +		framebuffer@83200000 {
@@ -123,7 +124,7 @@ index 000000000..fd74d455f
 +
 +		button-volume-down {
 +			label = "Volume Down";
-+			gpios = <&tlmm 89 GPIO_ACTIVE_LOW>;
++			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
 +			linux,code = <KEY_VOLUMEDOWN>;
 +		};
 +	};
@@ -157,6 +158,8 @@ index 000000000..fd74d455f
 +	status = "okay";
 +
 +	touchscreen@38 {
++		/* Vendor FT5x36 identification needs a verified mainline binding. */
++		status = "disabled";
 +		compatible = "edt,ft5x36";
 +		reg = <0x38>;
 +
@@ -202,8 +205,8 @@ index 000000000..fd74d455f
 +};
 +
 +&pm8909_resin {
-+	linux,code = <KEY_VOLUMEDOWN>;
-+	status = "okay";
++	/* Do not publish a second Volume Down until the PMIC input is tested. */
++	status = "disabled";
 +};
 +
 +&pm8909_vib {
@@ -211,7 +214,8 @@ index 000000000..fd74d455f
 +};
 +
 +&sdhc_1 {
-+	status = "okay";
++	/* Keep the internal eMMC inaccessible to this experimental Linux. */
++	status = "disabled";
 +};
 +
 +&sdhc_2 {
@@ -229,7 +233,7 @@ index 000000000..fd74d455f
 +};
 +
 +&wcnss {
-+	status = "okay";
++	status = "disabled";
 +};
 +
 +&wcnss_iris {
@@ -344,7 +348,7 @@ index 000000000..fd74d455f
 +	};
 +
 +	gpio_keys_default: gpio-keys-default-state {
-+		pins = "gpio90", "gpio89";
++		pins = "gpio90", "gpio91";
 +		function = "gpio";
 +		drive-strength = <2>;
 +		bias-pull-up;

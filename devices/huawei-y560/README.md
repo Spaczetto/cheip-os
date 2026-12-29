@@ -20,6 +20,18 @@ address 0x38. Input event numbers can change across kernels. The QRD SKUC
 board identifiers and panel name overlap with Acer T01 in lk2nd; neither
 is a unique identifier for this handset.
 
+The experimental lk2nd patch replaces the shared SKUC entry in a dedicated
+Y560-L01 build. It checks the panel name and assumes the operator has already
+identified the model. Never distribute it as a generic MSM8909 image.
+The first RAM test used an older image missing this profile: the menu appeared
+but volume navigation failed. The GPIO 90/91 mapping from the public CM12.1
+device tree still needs a hardware test.
+
+The experimental Linux tree disables the internal eMMC controller, WCNSS
+and the unverified touch binding. This does not restrict vendor bootloader
+or fastboot access. Charger settings, battery data, regulators and the
+framebuffer layout still require board-level review before any Linux boot.
+
 The [archived Nura port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/archived/device-huawei-y560)
 uses a vendor 3.10 kernel. The intended base is the [generic MSM8909 port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/testing/device-qcom-msm8909)
 with a dedicated board description. Use the [L01 sources](https://github.com/KonstaT/android_kernel_huawei_msm8909/blob/77c6e77f178876ab80ee9ae8288ae78a753cf3d3/arch/arm/boot/dts/qcom/yep-msm8909-y560-l01-base.dtsi)

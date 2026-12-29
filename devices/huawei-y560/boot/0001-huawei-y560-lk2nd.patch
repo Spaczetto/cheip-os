@@ -1,18 +1,28 @@
+diff --git a/lk2nd/device/dts/msm8909/rules.mk b/lk2nd/device/dts/msm8909/rules.mk
+--- a/lk2nd/device/dts/msm8909/rules.mk
++++ b/lk2nd/device/dts/msm8909/rules.mk
+@@ -5,7 +5,7 @@ QCDTBS += \
+ 	$(LOCAL_DIR)/apq8009-1gb-qrd-skue.dtb \
+ 	$(LOCAL_DIR)/apq8009-lenovo-tb-x103f.dtb \
+ 	$(LOCAL_DIR)/msm8905-qrd-skub.dtb \
+-	$(LOCAL_DIR)/msm8909-1gb-qrd-skuc.dtb \
++	$(LOCAL_DIR)/msm8909-huawei-y560.dtb \
+ 	$(LOCAL_DIR)/msm8909-1gb-qrd-skue.dtb \
+ 	$(LOCAL_DIR)/msm8909-huawei-scale.dtb \
+ 	$(LOCAL_DIR)/msm8909-mtp.dtb \
 diff --git a/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts b/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
-new file mode 100755
-index 0000000..e0a4c7d
+new file mode 100644
 --- /dev/null
 +++ b/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,39 @@
 +// SPDX-License-Identifier: BSD-3-Clause
-+
++/* Dedicated Y560-L01 build: QRD SKUC and this panel also occur on Acer T01. */
 +#include <skeleton32.dtsi>
 +#include <lk2nd.dtsi>
 +
 +/ {
 +	qcom,msm-id = <QCOM_ID_MSM8909 0>;
-+	qcom,board-id = <QCOM_BOARD_ID(QRD, 0x11, 0) 0x8>;
-+	compatible = "qcom,msm8909", "huawei,y560";
++	qcom,board-id = <QCOM_BOARD_ID(QRD, 1, 0) 0x8>;
 +};
 +
 +&lk2nd {
@@ -21,19 +31,25 @@ index 0000000..e0a4c7d
 +		compatible = "huawei,y560";
 +		lk2nd,match-panel;
 +		lk2nd,dtb-files = "msm8909-huawei-y560";
++		lk2nd,sd-mmc = <&sdhc2>;
 +
 +		panel {
 +			compatible = "huawei,y560-panel", "lk2nd,panel";
++			qcom,dsi_panel_hx8379c_txd_hsd4p5_fwvga_video {
++				compatible = "huawei,hx8379c-txd-hsd4p5";
++			};
 +		};
 +
-+		regulator-lcd-io {
-+			compatible = "regulator-fixed";
-+			gpios = <&tlmm 32 GPIO_ACTIVE_HIGH>;
-+		};
-+
-+		regulator-lcd-3v3 {
-+			compatible = "regulator-fixed";
-+			gpios = <&tlmm 95 GPIO_ACTIVE_HIGH>;
++		gpio-keys {
++			compatible = "gpio-keys";
++			volume-up {
++				lk2nd,code = <KEY_VOLUMEUP>;
++				gpios = <&tlmm 90 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
++			volume-down {
++				lk2nd,code = <KEY_VOLUMEDOWN>;
++				gpios = <&tlmm 91 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
 +		};
 +	};
 +};
