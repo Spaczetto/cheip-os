@@ -62,7 +62,7 @@ case $TARGET in
         for patch in "$dev"/boot/[0-9][0-9][0-9][0-9]-*.patch; do
             git apply "$patch"
         done
-        grep -F '"huawei,y560"' lk2nd/device/dts/msm8909/msm8909-1gb-qrd-skuc.dts
+        grep -F '"huawei,y560"' lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
         make -j"$(nproc)" TOOLCHAIN_PREFIX=arm-none-eabi- LK2ND_FORCE_FASTBOOT=1 \
             LK2ND_DISPLAY=cont-splash lk2nd-msm8909
         img=build-lk2nd-msm8909/lk2nd.img
