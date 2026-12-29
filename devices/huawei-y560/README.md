@@ -1,0 +1,29 @@
+# Huawei Y5 (Y560-L01)
+
+Experimental ARMv7 port for the Snapdragon 210 (MSM8909), 1 GB RAM.
+No boot or peripheral has been verified under Cheip OS yet. The `missing`
+list in `device.json` currently means untested. Other Y560 variants are
+outside the scope of this port.
+
+## Install
+
+There is no installation procedure or verified recovery path yet. Do not
+flash an image for another MSM8909 device. The first target is a temporary
+boot over USB, followed by a system on microSD with the vendor bootloader
+and internal storage preserved.
+
+## Hardware references
+
+The reference handset running [KonstaKANG CM12.1](https://konstakang.com/devices/y560/CM12.1/)
+reports a 480×854 HX8379C TXD panel and FT5x36 touch controller at I²C
+address 0x38. Input event numbers can change across kernels. The QRD SKUC
+board identifiers and panel name overlap with Acer T01 in lk2nd; neither
+is a unique identifier for this handset.
+
+The [archived Nura port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/archived/device-huawei-y560)
+uses a vendor 3.10 kernel. The intended base is the [generic MSM8909 port](https://gitlab.nura.eco/nura/pmaports/-/tree/ab4399185192676919fafa55a2e2a30a4833ddf9/device/testing/device-qcom-msm8909)
+with a dedicated board description. Use the [L01 sources](https://github.com/KonstaT/android_kernel_huawei_msm8909/blob/77c6e77f178876ab80ee9ae8288ae78a753cf3d3/arch/arm/boot/dts/qcom/yep-msm8909-y560-l01-base.dtsi)
+for reference. Preserve hardware thermal and charging protection; the
+vendor `qcom,btc-disabled` setting must not be carried over.
+
+Device research and these initial notes were prepared with AI assistance.

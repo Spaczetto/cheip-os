@@ -1,0 +1,17 @@
+{
+  "name": "Huawei Y5 (Y560-L01)",
+  "codename": "huawei-y560",
+  "arch": "armv7",
+  "pmos_device": "qcom-msm8909",
+  "chip": "Qualcomm Snapdragon 210 (MSM8909)",
+  "ram": "1 GB",
+  "status": "port",
+  "maintainer": "Spaczetto",
+  "install": "sd",
+  "works": [],
+  "missing": [
+    "boot", "microSD", "display", "touch", "usb", "wifi", "gpu", "audio",
+    "charging", "battery", "suspend", "bluetooth", "modem", "camera", "ota"
+  ],
+  "notes": "Y560-L01 only. All features are untested under Cheip OS. SD is the intended installation method. No installable image yet."
+}
