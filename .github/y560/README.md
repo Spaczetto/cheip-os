@@ -22,18 +22,18 @@ artifacts. Uploaded logs expire after three days, binaries after one day.
 | `bootloader` | `boot/NNNN-*.patch` adding `huawei,y560` after `lk/cheip-sd.patch` | lk2nd in forced fastboot mode |
 | `dtb` | `kernel/NNNN-*.patch` adding `qcom-msm8909-huawei-y560.dts` and Makefile entry | DTB |
 | `kernel` | Same series plus `kernel/config-additions` for the Nura ARMv7 config | zImage, DTB, config, modules |
-| `image` (locked) | Kernel inputs plus `build/prepare-aports.sh` | SD image digest and checked DTB only |
+| `image` | Kernel, package hook, SD init, display and power guards, SD-only lk2nd patch | Paired encrypted SD image and temporary loader when saving artifacts |
 
-The future device hook takes the pmaports and Cheip OS paths. It must
-register the patches, merge the config, bump the kernel and device package
-revisions, and arrange a single explicit Huawei FDT in extlinux. The draft
-uses the local Nura kernel build, no default SSH service, no Waydroid and
-a disposable login password. No official signing key is needed.
-`check.py` blocks this job before runner setup until package licensing,
-the upstream sysroot script's `--allow-untrusted` setup, first-boot storage
-writes and charging safety have been reviewed. The filesystem image stays
-on the disposable runner. Pinned Git revisions do not freeze Alpine edge
-package mirrors.
+The AI-assisted `image` job builds the Nura kernel with built-in OverlayFS,
+packages the ARMv7 Cheip shell and derives a small newc from selected files
+of the installed initramfs. The preview has no default SSH service or
+Waydroid. Its startup script uses the two filesystem UUIDs and directs
+session writes to RAM. `check-image.py` estimates memory usage and generates
+the pins for the dedicated SD loader after reading the boot files back.
+The loader uses a 47 MiB boot window. It does not use `lk/cheip-sd.patch`.
+The encrypted pair shares the 420 MiB output cap. Public metadata still
+includes checksums. Pinned revisions do not freeze Alpine edge mirrors.
+No official signing key is needed. Hardware use remains on hold.
 
 Passing checks does not prove a successful boot. Review the board selection,
 reserved memory, SD geometry, power protections and recovery plan on real

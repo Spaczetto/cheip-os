@@ -100,12 +100,38 @@ validate_dtb "$work/export/dtbs/$dtb"
 python3 "$ci/check-image.py" "$image" "$work" "$dtb" --prepare
 python3 "$ci/check-image.py" "$image" "$work" "$dtb"
 validate_dtb "$work/$dtb"
+# Pair the SD image with a dedicated temporary loader. No generic SD writer,
+# Android fallback, second Fastboot server or automatic boot timer.
+checkout https://github.com/msm8916-mainline/lk2nd.git "$lk_rev" "$work/lk"
+(
+    cd "$work/lk"
+    git apply "$dev/boot/0001-huawei-y560-lk2nd.patch" "$dev/sd/sd-only.patch"
+    cp "$work/y560-sd.h" "$dev/diagnostic/y560-guard.h" app/aboot/
+    cp "$dev/sd/y560-power.c" "$dev/power/observer.h" app/aboot/
+    make -j"$(nproc)" TOOLCHAIN_PREFIX=arm-none-eabi- LK2ND_FORCE_FASTBOOT=1 \
+        LK2ND_BOOT_MEM_SIZE=0x02f00000 LK2ND_DISPLAY=cont-splash lk2nd-msm8909
+    cp build-lk2nd-msm8909/lk2nd.img "$work/lk2nd-y560-sd.img"
+    python3 "$ci/verify-boot.py" "$work/lk2nd-y560-sd.img"
+    python3 - "$work" <<'PY'
+from pathlib import Path
+import sys
+work = Path(sys.argv[1])
+loader = (work / "lk2nd-y560-sd.img").read_bytes()
+pins = (work / "sd-pins").read_text().splitlines()
+if len(set(pins)) != 3 or any(loader.count(bytes.fromhex(pin)) != 1 for pin in pins):
+    raise SystemExit("Missing or repeated SD payload digest in the loader")
+if b"Y560: DISCONNECT USB" not in loader or b"mmc2p0" not in loader:
+    raise SystemExit("Missing SD-only menu or partition check")
+PY
+)
 (cd "$work" && sha256sum cheip-y560.img) > "$out/sd-image.sha256"
 if [[ $SAVE_ARTIFACTS == true ]]; then
     # Artifact downloads on a public fork are public. Keep all plaintext in work.
     archive=cheip-y560.img.xz.age
+    (cd "$work" && sha256sum lk2nd-y560-sd.img) > "$out/sd-loader.sha256"
+    age -r "$recipient" -o "$out/lk2nd-y560-sd.img.age" "$work/lk2nd-y560-sd.img"
     xz -T2 -6 -c "$image" | age -r "$recipient" -o "$work/$archive"
-    [[ $(stat -c %s "$work/$archive") -le 440401920 ]] || {
+    [[ $(( $(stat -c %s "$work/$archive") + $(stat -c %s "$out/lk2nd-y560-sd.img.age") )) -le 440401920 ]] || {
         echo "Encrypted image exceeds the 420 MiB storage cap." >&2
         exit 1
     }

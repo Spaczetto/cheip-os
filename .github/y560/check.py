@@ -48,7 +48,14 @@ def check(target):
         require(kernel[0].read_text().endswith(f"@@ -0,0 +1,{len(dts.splitlines())} @@\n" + lines),
                 "Patch and reference DTS differ")
     ready["kernel"] = ready["dtb"] and config.is_file() and bool(config.read_text().strip())
-    ready["image"] = ready["kernel"] and (device / "kernel/build/prepare-aports.sh").is_file()
+    init = device / "sd/init"
+    subprocess.run(["git", "apply", "--stat", device / "sd/sd-only.patch"], check=True)
+    subprocess.run(["sh", "-n", init], check=True)
+    for placeholder in ("@BOOT_UUID@", "@ROOT_UUID@"):
+        require(init.read_text().count(placeholder) == 1, "Missing SD UUID placeholder")
+    ready["image"] = ready["kernel"] and ready["bootloader"] and all(
+        (device / path).is_file() for path in ("kernel/build/prepare-aports.sh",
+        "sd/y560-power.c", "power/observer.h", "diagnostic/y560-guard.h"))
     diag = device / "diagnostic"
     ready["diagnostic"] = ready["bootloader"] and all(
         (diag / name).is_file() for name in

@@ -39,6 +39,10 @@ validate_dtb() {
     [[ $(fdtget -t s "$1" /soc@0/sdhci@7864000 status) == okay ]]
     [[ $(fdtget -t s "$1" "$pmic/charger@1000" status) == disabled ]]
     [[ $(fdtget -t s "$1" "$pmic/extcon@1300" status) == okay ]]
+    for node in "$pmic/vm-bms@4000" /soc@0/spmi@200f000/pmic@1/pwm \
+                /backlight /chosen/framebuffer@83200000 /soc@0/usb@78d9000; do
+        [[ $(fdtget -t s "$1" "$node" status) == disabled ]]
+    done
     dtc -q -I dtb -O dts "$1" > "$work/verified.dts"
     if grep -Eq 'qcom,btc-disabled|qcom,fast-charge-safe-(current|voltage)' "$work/verified.dts"; then
         echo "Refusing an unreviewed charger configuration." >&2
@@ -53,7 +57,7 @@ case $TARGET in
     diagnostic) packages=(gcc-arm-none-eabi gcc-arm-linux-gnueabihf linux-libc-dev-armhf-cross
                           clang lld llvm bc bison flex libssl-dev libelf-dev age) ;;
     dtb|kernel) packages=(gcc-arm-linux-gnueabihf clang lld llvm bc bison flex libssl-dev libelf-dev dwarves zstd lz4) ;;
-    image) packages=(kpartx openssl xz-utils fdisk e2fsprogs age) ;;
+    image) packages=(kpartx openssl xz-utils fdisk e2fsprogs age gcc-arm-none-eabi libzstd1) ;;
     *) exit 2 ;;
 esac
 sudo apt-get update -qq

@@ -7,15 +7,18 @@ command_user=cheip
 respawn_delay=5
 respawn_max=3
 export SLINT_BACKEND=linuxkms-software
+export SLINT_SCALE_FACTOR=1.3333
 export HOME=/home/cheip
 
 depend() {
-    need localmount dbus
+    need dbus
     after udev
 }
 
 start_pre() {
     local group
+    # Never run the preview against a writable on-card root.
+    grep -q '^overlay / overlay rw,' /proc/mounts || return 1
     for group in video input tty; do
         addgroup cheip "$group" || return 1
     done
