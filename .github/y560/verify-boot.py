@@ -1,9 +1,37 @@
 """Reject a generic or incorrectly packaged lk2nd Android boot image."""
-import re
 import struct
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def verify_board(blob):
+    with TemporaryDirectory() as work:
+        tree = Path(work) / "candidate.dtb"
+        tree.write_bytes(blob)
+        node = "/lk2nd/huawei-y560"
+
+        def prop(path, key, kind="s"):
+            return subprocess.check_output(
+                ["fdtget", "-t", kind, tree, path, key], text=True
+            ).strip()
+
+        if subprocess.check_output(["fdtget", "-l", tree, "/lk2nd"], text=True).split() != ["huawei-y560"]:
+            raise ValueError("Expected the dedicated Y560-L01 profile")
+        panel = node + "/panel/qcom,dsi_panel_hx8379c_txd_hsd4p5_fwvga_video"
+        if (prop(node, "compatible") != "huawei,y560" or
+                prop(node, "lk2nd,dtb-files") != "msm8909-huawei-y560" or
+                prop(node, "lk2nd,sd-mmc", "x") != "53444302" or
+                prop(node, "lk2nd,match-panel", "x") or
+                prop(panel, "compatible") != "huawei,hx8379c-txd-hsd4p5"):
+            raise ValueError("Incorrect Y560-L01 board, panel or SD slot")
+        tlmm = prop("/lk2nd-hw/gpio-tlmm", "phandle", "u")
+        for name, pin, code in (("up", 90, 0x115), ("down", 91, 0x116)):
+            path = f"{node}/gpio-keys/volume-{name}"
+            if (prop(path, "gpios", "u") != f"{tlmm} {pin} 17" or
+                    prop(path, "lk2nd,code", "u") != str(code)):
+                raise ValueError(f"Incorrect volume-{name} definition")
 
 
 def verify(data):
@@ -35,10 +63,11 @@ def verify(data):
         length = struct.unpack_from(">I", blob, 4)[0]
         if not 40 <= length <= size:
             raise ValueError("DTB entry length out of bounds")
+        verify_board(blob[:length])
         matches.append(i)
         print(f"DTB entry {i} matches QCDT board ID (0xf5, 0x1000B, 8) for Y560-L01")
-    if not matches:
-        raise ValueError("Missing MSM8909 QRD SKUC board entry for Y560-L01")
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one MSM8909 QRD SKUC board entry for Y560-L01")
     print(f"Android header and QCDT v{version} checked. Candidate entries: {matches}.")
     print("Device detection, panel matching and RAM boot still require separate testing.")
 

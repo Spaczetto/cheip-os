@@ -35,6 +35,8 @@ validate_dtb() {
     local compatible
     compatible=$(fdtget -t s "$1" / compatible)
     [[ " $compatible " == *" huawei,y560 "* && " $compatible " == *" qcom,msm8909 "* ]]
+    [[ $(fdtget -t s "$1" /soc@0/sdhci@7824000 status) == disabled ]]
+    [[ $(fdtget -t s "$1" /soc@0/sdhci@7864000 status) == okay ]]
     dtc -q -I dtb -O dts "$1" > "$work/verified.dts"
     if grep -Fq 'qcom,btc-disabled' "$work/verified.dts"; then
         echo "Refusing a DTB that disables battery temperature monitoring." >&2
@@ -91,6 +93,10 @@ case $TARGET in
             scripts/kconfig/merge_config.sh -m "$work/base.config" "$dev/kernel/config-additions"
             make olddefconfig
             for flag in ARM CPU_V7 ARCH_QCOM THERMAL; do grep -qx "CONFIG_$flag=y" .config; done
+            while IFS= read -r option; do
+                [[ $option == CONFIG_* ]] || continue
+                grep -Fxq "$option" .config || { echo "Missing setting: $option"; exit 1; }
+            done < "$dev/kernel/config-additions"
             make -j"$(nproc)" zImage modules
             make INSTALL_MOD_PATH="$work/modules" INSTALL_MOD_STRIP=1 modules_install
             cp arch/arm/boot/zImage "$out/"

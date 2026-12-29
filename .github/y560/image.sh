@@ -73,6 +73,35 @@ unset password
 pmbootstrap export "$work/export"
 image=$(readlink -e "$work/export/qcom-msm8909.img")
 [[ -f $image && ! -b $image ]]
+
+# Prepare the boot partition for lk2nd: copy kernel, initramfs and DTB under
+# stable names, and write an explicit extlinux.conf that check-image.py can
+# verify and lk2nd can boot. pmbootstrap's own extlinux.conf uses fdtdir and
+# does not match the single-entry format expected below.
+start=$(sfdisk -d "$image" | awk -F'[=,]' '/^.*1 :/ {gsub(/ /,"",$2); print $2; exit}')
+size=$(sfdisk -d "$image" | awk -F'[=,]' '/^.*1 :/ {gsub(/ /,"",$4); print $4; exit}')
+tmp_boot=$(mktemp -d)
+dd if="$image" of="$tmp_boot/boot.ext2" bs=512 skip="$start" count="$size" status=none
+
+debugfs -w -R "write $work/export/vmlinuz /zImage" "$tmp_boot/boot.ext2" 2>/dev/null || true
+debugfs -w -R "write $work/export/initramfs /initrd" "$tmp_boot/boot.ext2" 2>/dev/null || true
+debugfs -w -R "write $work/$dtb /$dtb" "$tmp_boot/boot.ext2" 2>/dev/null || true
+
+cat > "$tmp_boot/extlinux.conf" <<EOF
+default cheip-y560
+label cheip-y560
+    linux /zImage
+    initrd /initrd
+    fdt /$dtb
+    append earlycon console=ttyMSM0,115200 root=/dev/mmcblk1p2 rootwait rw
+EOF
+
+debugfs -w -R "rm /extlinux/extlinux.conf" "$tmp_boot/boot.ext2" 2>/dev/null || true
+debugfs -w -R "mkdir /extlinux" "$tmp_boot/boot.ext2" 2>/dev/null || true
+debugfs -w -R "write $tmp_boot/extlinux.conf /extlinux/extlinux.conf" "$tmp_boot/boot.ext2"
+dd if="$tmp_boot/boot.ext2" of="$image" bs=512 seek="$start" conv=notrunc status=none
+rm -rf "$tmp_boot"
+
 python3 "$ci/check-image.py" "$image" "$work" "$dtb"
 validate_dtb "$work/$dtb"
 cp "$work/$dtb" "$out/"

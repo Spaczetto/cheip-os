@@ -42,6 +42,11 @@ def check(target):
                    in p.read_text() for p in kernel),
     }
     config = device / "kernel/config-additions"
+    if ready["dtb"]:
+        dts = (device / "kernel/qcom-msm8909-huawei-y560.dts").read_text()
+        lines = "".join("+" + line for line in dts.splitlines(keepends=True))
+        require(kernel[0].read_text().endswith(f"@@ -0,0 +1,{len(dts.splitlines())} @@\n" + lines),
+                "Patch and reference DTS differ")
     ready["kernel"] = ready["dtb"] and config.is_file() and bool(config.read_text().strip())
     ready["image"] = ready["kernel"] and (device / "kernel/build/prepare-aports.sh").is_file()
     print("Source checks only. No hardware functionality has been tested.")
