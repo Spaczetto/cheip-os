@@ -40,7 +40,7 @@ def verify(data):
             tf.write(blob[:length])
             tf_path = tf.name
         try:
-            compat = subprocess.check_output(["fdtget", "-t", "s", tf_path, "/lk2nd/huawei-y560", "compatible"])
+            compat = subprocess.check_output(["fdtget", "-t", "s", tf_path, "/", "compatible"])
             if b"huawei,y560" not in compat:
                 raise ValueError("Matching board entry lacks the Huawei compatible string")
         finally:
