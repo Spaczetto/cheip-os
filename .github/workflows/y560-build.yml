@@ -9,13 +9,13 @@ on:
         type: choice
         required: true
         default: check
-        options: [check, bootloader, dtb, kernel, image]
+        options: [check, bootloader, dtb, kernel, image, diagnostic]
       allow_runner_setup:
         description: "Allow privileged setup on the temporary GitHub runner for this build"
         type: boolean
         default: false
       save_artifacts:
-        description: "Store public artifacts. For image, encrypt the filesystem to the recipient below."
+        description: "Store public artifacts. Encrypt image and diagnostic binaries to the recipient below."
         type: boolean
         default: false
       image_recipient:
@@ -34,7 +34,7 @@ jobs:
   build:
     if: github.repository == 'Spaczetto/cheip-os' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.target == 'check' && 5 || inputs.target == 'image' && 240 || inputs.target == 'kernel' && 90 || 20 }}
+    timeout-minutes: ${{ inputs.target == 'check' && 5 || inputs.target == 'image' && 240 || inputs.target == 'kernel' && 90 || inputs.target == 'diagnostic' && 60 || 20 }}
     env:
       TARGET: ${{ inputs.target }}
       ALLOW_SETUP: ${{ inputs.allow_runner_setup }}

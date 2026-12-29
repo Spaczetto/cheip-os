@@ -49,6 +49,8 @@ validate_dtb() {
 common=(device-tree-compiler libfdt-dev)
 case $TARGET in
     bootloader) packages=(gcc-arm-none-eabi) ;;
+    diagnostic) packages=(gcc-arm-none-eabi gcc-arm-linux-gnueabihf linux-libc-dev-armhf-cross
+                          clang lld llvm bc bison flex libssl-dev libelf-dev age) ;;
     dtb|kernel) packages=(gcc-arm-linux-gnueabihf clang lld llvm bc bison flex libssl-dev libelf-dev dwarves zstd lz4) ;;
     image) packages=(kpartx openssl xz-utils fdisk e2fsprogs age) ;;
     *) exit 2 ;;
@@ -56,6 +58,12 @@ esac
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends "${common[@]}" "${packages[@]}"
 export LC_ALL=C
+fetch_config() {
+    local cfg=config-postmarketos-qcom-msm8916.armv7 url
+    url="https://gitlab.nura.eco/api/v4/projects/226/repository/files/device%2Ftesting%2F${kernel_pkg}%2F${cfg}/raw?ref=$ports_rev"
+    curl --fail --retry 2 --location --silent --show-error "$url" -o "$work/base.config"
+    echo "e214ff15285f90e1978c68a1872371b7b44db0f65afd347eeb87ba0a237ee6fa46d2280c72efa2ccf6d055e0d4ddb9cb5e00242c5bb44955a13e3c6db6b53d95  $work/base.config" | sha512sum -c
+}
 case $TARGET in
     bootloader)
         set -x
@@ -88,10 +96,7 @@ case $TARGET in
             cp "arch/arm/boot/dts/qcom/$dtb" "$out/"
         elif [[ $TARGET == kernel ]]; then
             export LLVM=1
-            cfg=config-postmarketos-qcom-msm8916.armv7
-            url="https://gitlab.nura.eco/api/v4/projects/226/repository/files/device%2Ftesting%2F${kernel_pkg}%2F${cfg}/raw?ref=$ports_rev"
-            curl --fail --location --silent --show-error "$url" -o "$work/base.config"
-            echo "e214ff15285f90e1978c68a1872371b7b44db0f65afd347eeb87ba0a237ee6fa46d2280c72efa2ccf6d055e0d4ddb9cb5e00242c5bb44955a13e3c6db6b53d95  $work/base.config" | sha512sum -c
+            fetch_config
             scripts/kconfig/merge_config.sh -m "$work/base.config" "$dev/kernel/config-additions"
             make olddefconfig
             for flag in ARM CPU_V7 ARCH_QCOM THERMAL; do grep -qx "CONFIG_$flag=y" .config; done
@@ -109,6 +114,9 @@ case $TARGET in
     image)
         # Use the same pinned upstream tree and patch series for the Nura package.
         source "$ci/image.sh"
+        ;;
+    diagnostic)
+        source "$ci/diagnostic.sh"
         ;;
 esac
 cd "$out"

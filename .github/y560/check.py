@@ -49,6 +49,12 @@ def check(target):
                 "Patch and reference DTS differ")
     ready["kernel"] = ready["dtb"] and config.is_file() and bool(config.read_text().strip())
     ready["image"] = ready["kernel"] and (device / "kernel/build/prepare-aports.sh").is_file()
+    diag = device / "diagnostic"
+    ready["diagnostic"] = ready["bootloader"] and all(
+        (diag / name).is_file() for name in
+        ("ram.dts", "ram.config", "init.c", "ram-only.patch", "y560-guard.h"))
+    if ready["diagnostic"]:
+        subprocess.run(["git", "apply", "--stat", diag / "ram-only.patch"], check=True)
     print("Source checks only. No hardware functionality has been tested.")
     for name, available in ready.items():
         print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
@@ -58,5 +64,5 @@ def check(target):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image"])
+    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic"])
     check(parser.parse_args().target)
