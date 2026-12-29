@@ -1,9 +1,9 @@
 diff --git a/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts b/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
-new file mode 100644
-index 0000000..6ed9945
+new file mode 100755
+index 0000000..e0a4c7d
 --- /dev/null
 +++ b/lk2nd/device/dts/msm8909/msm8909-huawei-y560.dts
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,33 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +
 +#include <skeleton32.dtsi>
@@ -12,6 +12,7 @@ index 0000000..6ed9945
 +/ {
 +	qcom,msm-id = <QCOM_ID_MSM8909 0>;
 +	qcom,board-id = <QCOM_BOARD_ID(QRD, 0x11, 0) 0x8>;
++	compatible = "qcom,msm8909", "huawei,y560";
 +};
 +
 +&lk2nd {
@@ -36,15 +37,3 @@ index 0000000..6ed9945
 +		};
 +	};
 +};
-diff --git a/lk2nd/device/dts/msm8909/rules.mk b/lk2nd/device/dts/msm8909/rules.mk
-index 3d2a6b3..e93960a 100644
---- a/lk2nd/device/dts/msm8909/rules.mk
-+++ b/lk2nd/device/dts/msm8909/rules.mk
-@@ -8,6 +8,7 @@ QCDTBS += \
- 	$(LOCAL_DIR)/msm8909-1gb-qrd-skuc.dtb \
- 	$(LOCAL_DIR)/msm8909-1gb-qrd-skue.dtb \
- 	$(LOCAL_DIR)/msm8909-huawei-scale.dtb \
-+	$(LOCAL_DIR)/msm8909-huawei-y560.dtb \
- 	$(LOCAL_DIR)/msm8909-mtp.dtb \
- 	$(LOCAL_DIR)/msm8909-zte-sapphire.dtb \
- 
