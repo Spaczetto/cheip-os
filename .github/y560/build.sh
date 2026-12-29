@@ -26,10 +26,8 @@ printf 'lk2nd=%s\nlinux=%s\npmaports=%s\npmbootstrap=%s\n' \
 
 checkout() {
     local url=$1 rev=$2 dir=$3
-    git init -q "$dir"
-    git -C "$dir" remote add origin "$url"
-    git -C "$dir" fetch --no-tags --depth=1 origin "$rev"
-    git -C "$dir" checkout -q --detach FETCH_HEAD
+    git clone --no-tags --quiet "$url" "$dir"
+    git -C "$dir" checkout -q --detach "$rev"
     [[ $(git -C "$dir" rev-parse HEAD) == "$rev" ]]
 }
 
