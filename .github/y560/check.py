@@ -60,6 +60,15 @@ def check(target):
         (power / name).is_file() for name in ("probe.patch", "observer.h", "y560.c", "test.c"))
     if ready["power"]:
         subprocess.run(["git", "apply", "--stat", power / "probe.patch"], check=True)
+        if target == "power":
+            sources = [(power / path).read_text() for path in ("y560.c", "observer.h")]
+            require("Y560 P15 - ODLACZ USB" in sources[0], "Expected P15 observer")
+            require(not re.search(r"\b(?:writel|writeb|writehw|writeq|MPM2_MPM_PS_HOLD|reboot_device)\b",
+                                  sources[0]), "Unexpected register write in display code")
+            require(sources[1].count("writel(") == 1 and
+                    "writel((SPMI_CMD_EXT_REG_READ_LONG" in sources[1] and
+                    "PMIC_ARB_OBS_CHNLn_CMD0(chan)" in sources[1] and
+                    "MPM2_MPM_PS_HOLD" not in sources[1], "Review observer command")
     print("Source checks only. No hardware functionality has been tested.")
     for name, available in ready.items():
         print(f"{name}: {'inputs present' if available else 'waiting for board files'}")
