@@ -28,7 +28,7 @@ EOF
 
 # The device hook adds the same numbered patches and config used in the
 # standalone kernel build to the pinned Nura APKBUILD and selects only Y560.
-bash "$dev/build/prepare-aports.sh" "$ports" "$root"
+bash "$dev/kernel/build/prepare-aports.sh" "$ports" "$root"
 kdir=$ports/device/testing/$kernel_pkg
 grep -qx 'pkgver=6.12.1' "$kdir/APKBUILD"
 grep -Fq 'qcom-msm8909-huawei-y560' "$ports/device/testing/device-qcom-msm8909/deviceinfo"
