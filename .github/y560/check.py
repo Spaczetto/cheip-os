@@ -56,6 +56,12 @@ def check(target):
     ready["image"] = ready["kernel"] and ready["bootloader"] and all(
         (device / path).is_file() for path in ("kernel/build/prepare-aports.sh",
         "sd/y560-power.c", "power/observer.h", "diagnostic/y560-guard.h"))
+    ready["sd-loader"] = ready["image"]
+    if target in ("image", "sd-loader"):
+        sd = (device / "sd/sd-only.patch").read_text()
+        calls = [sd.index(call) for call in ("lk2nd_init();", "target_display_init(device.display_panel);",
+                                             "if (y560_display()", "display_fastboot_menu();")]
+        require(calls == sorted(calls), "Initialize the inherited display before the SD menu")
     diag = device / "diagnostic"
     ready["diagnostic"] = ready["bootloader"] and all(
         (diag / name).is_file() for name in
@@ -85,5 +91,5 @@ def check(target):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic", "power"])
+    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic", "power", "sd-loader"])
     check(parser.parse_args().target)

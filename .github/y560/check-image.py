@@ -1,6 +1,6 @@
 """Prepare or inspect a disposable regular image without mounting it."""
 import argparse
-from hashlib import sha256
+import sd_pair
 import json
 from pathlib import Path
 import re
@@ -75,13 +75,7 @@ script = Path("devices/huawei-y560/sd/init").read_bytes()
 archive = preview(extract("/initramfs"), script, ids["pmOS_boot"], ids["pmOS_root"])
 preview_path = "/y560-preview.cpio"
 config = "/extlinux/extlinux.conf"
-expected = f"""default cheip-y560
-label cheip-y560
-    linux /vmlinuz
-    initrd {preview_path}
-    fdt /{dtb}
-    append console=tty0 lk2nd.pass-simplefb pmos.boot_uuid={ids["pmOS_boot"]} pmos.root_uuid={ids["pmOS_root"]}
-"""
+expected = sd_pair.config(ids["pmOS_boot"], ids["pmOS_root"])
 if args.prepare:
     extract(config)
     replacement = Path(scratch.name) / "extlinux.conf"
@@ -123,17 +117,6 @@ if args.prepare:
         shutil.copyfileobj(src, dst, 1024**2)
 else:
     (work / dtb).write_bytes(tree)
-    header = [f"#define Y560_SD_RAM 0x{(0x82f00000-len(initrd)) & ~4095:08x}",
-              f"#define Y560_SD_CPIO {len(initrd)}", "#ifndef Y560_SD",
-              f"#define Y560_SD_KERNEL {len(kernel)}",
-              f"#define Y560_SD_TREE {len(tree)}",
-              f"#define Y560_SD_CONF {len(conf.encode())}"]
-    for label, blob in (("kernel", kernel), ("cpio", initrd), ("tree", tree), ("conf", conf.encode())):
-        data = blob if label == "conf" else sha256(blob).digest()
-        header.append(f"static const unsigned char y560_{label}[] = {{" +
-                      ",".join(str(v) for v in data) + "};")
-    (work / "y560-sd.h").write_text("\n".join(header) + "\n#endif\n")
-    (work / "sd-pins").write_text("\n".join(sha256(data).hexdigest()
-                                            for data in (kernel, initrd, tree)) + "\n")
+    sd_pair.write_header(work, sd_pair.describe(ids["pmOS_boot"], ids["pmOS_root"], kernel, initrd, tree))
 scratch.cleanup()
 print("Preview boot files verified offline. Hardware handoff untested.")

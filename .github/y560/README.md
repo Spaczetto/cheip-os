@@ -23,6 +23,17 @@ artifacts. Uploaded logs expire after three days, binaries after one day.
 | `dtb` | `kernel/NNNN-*.patch` adding `qcom-msm8909-huawei-y560.dts` and Makefile entry | DTB |
 | `kernel` | Same series plus `kernel/config-additions` for the Nura ARMv7 config | zImage, DTB, config, modules |
 | `image` | Kernel, package hook, SD init, display and power guards, SD-only lk2nd patch | Paired encrypted SD image and temporary loader when saving artifacts |
+| `sd-loader` | Dedicated lk2nd patch, display and power guards, `sd_pair` workflow input | Encrypted loader, pairing metadata and disassembly when saving artifacts |
+
+The AI-assisted `sd-loader` job builds only the RAM loader (10 minute
+timeout, 12 MiB encrypted archive cap). Use `sd_pair.describe` with the
+verified image's two filesystem UUIDs, zImage, preview newc and DTB. Pass
+the resulting JSON as `sd_pair`. Treat workflow inputs as public. Only
+build-generated UUIDs, byte lengths and SHA-256 digests belong here.
+Both SD jobs check the compiled display initialization sequence, menu
+markers and payload bindings. Independently compare all pairing metadata
+to the original image before considering a hardware test. Root filesystem
+contents are outside the loader's digest checks.
 
 The AI-assisted `image` job builds the Nura kernel with built-in OverlayFS,
 packages the ARMv7 Cheip shell and derives a small newc from selected files
