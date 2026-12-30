@@ -1,26 +1,33 @@
 diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
 --- a/app/aboot/aboot.c
 +++ b/app/aboot/aboot.c
-@@ -1201,2 +1201,7 @@
+@@ -1201,2 +1201,8 @@
 +#define Y560_SD 1
 +#include "y560-sd.h"
 +#include "y560-guard.h"
 +extern int y560_check_sd_power(int final);
++extern void y560_progress(const char *text);
 +
  typedef void entry_func_ptr(unsigned, unsigned, unsigned*);
  void boot_linux(void *kernel, unsigned *tags,
-@@ -1240,4 +1244,4 @@
+@@ -1240,4 +1246,5 @@
  	{
  		dprintf(CRITICAL, "ERROR: Updating Device Tree Failed \n");
 -		ASSERT(0);
++		y560_progress("DT UPDATE");
 +		return;
  	}
-@@ -1251,3 +1255,7 @@
+@@ -1251,3 +1258,12 @@
  tags_done:
++	y560_progress("DISPLAY / DT");
 +	if (boot_type || (uintptr_t)kernel != 0x80008000 ||
 +	    (uintptr_t)tags != Y560_SD_RAM - 0x200000 ||
-+	    !y560_handoff(tags) || !y560_check_sd_power(1))
++	    !y560_handoff(tags))
 +		return;
++	y560_progress("POWER RECHECK");
++	if (!y560_check_sd_power(1))
++		return;
++	y560_progress("LINUX");
  #if VERIFIED_BOOT
  	if (VB_M <= target_get_vb_version())
 @@ -5522,3 +5530,3 @@
@@ -28,10 +35,15 @@ diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
 -	if (partition_multislot_is_supported())
 +	if (!ABOOT_STANDALONE && partition_multislot_is_supported())
  	{
-@@ -5539,3 +5547,10 @@
+@@ -5539,3 +5554,15 @@
  #if WITH_LK2ND
  	lk2nd_init();
 +	/* Local SD menu only. No USB server, Android or recovery fallback. */
++#if !LK2ND_DISPLAY_CONT_SPLASH || !WITH_LK2ND_DEVICE_MENU || !MDP3
++#error Y560 requires MDP3 continuous splash and the local menu
++#endif
++	/* This path returns before the normal aboot display setup. */
++	target_display_init(device.display_panel);
 +	if (y560_display() && (uintptr_t)fbcon_display()->base == 0x83200000 &&
 +	    fbcon_display()->bpp == 24 && fbcon_display()->stride == 480) {
 +		target_crypto_init_params();
@@ -50,10 +62,19 @@ diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
 +static bool attempted;
  
  #define FONT_WIDTH	(5+1)
-@@ -124,14 +124,11 @@
+@@ -124,14 +124,23 @@
 -static void opt_continue(void)   { cmd_continue(NULL, NULL, 0); }
 -static void opt_reboot(void)     { reboot_device(0); }
 -static void opt_recovery(void)
++void y560_progress(const char *text);
++void y560_progress(const char *text)
++{
++	int y = 16 * FONT_HEIGHT * scale_factor;
++	fbcon_clear_msg(y / FONT_HEIGHT, y / FONT_HEIGHT + scale_factor);
++	fbcon_puts(text, WHITE, y, true);
++	fbcon_flush();
++}
++
 +static void opt_sd(void)
  {
 -	extern unsigned boot_into_recovery;
@@ -62,8 +83,11 @@ diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
 -	cmd_continue(NULL, NULL, 0);
 +	if (!attempted) {
 +		attempted = true;
-+		if (y560_check_sd_power(0))
-+			lk2nd_boot();
++		y560_progress("POWER / 8 s");
++		if (!y560_check_sd_power(0))
++			return;
++		y560_progress("SD / PARTITION");
++		lk2nd_boot();
 +	}
  }
 -static void opt_bootloader(void) { reboot_device(FASTBOOT_MODE); }
@@ -91,7 +115,7 @@ diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
 @@ -270,3 +262,8 @@
  			menu_options[sel].action();
 +			if (attempted) {
-+				fbcon_puts("STOP - USB OFF", RED, y_menu + 3 * incr, true);
++				fbcon_puts("STOP - USB OFF", RED, 18 * incr, true);
 +				fbcon_flush();
 +				return;
 +			}
@@ -141,10 +165,11 @@ diff --git a/lk2nd/display/cont-splash/dma.c b/lk2nd/display/cont-splash/dma.c
 diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
 --- a/lk2nd/boot/extlinux.c
 +++ b/lk2nd/boot/extlinux.c
-@@ -20,3 +20,15 @@
+@@ -20,3 +20,16 @@
  #include "boot.h"
 +#include <crypto_hash.h>
 +#include "../../app/aboot/y560-sd.h"
++extern void y560_progress(const char *text);
 +#if LK2ND_BOOT_MEM_SIZE != 0x02f00000
 +#error Unexpected SD boot window
 +#endif
@@ -157,6 +182,10 @@ diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
 +}
  
  struct label {
+@@ -551,2 +564,3 @@
++	y560_progress("INITRD SIZE");
+ 	if (label->initramfs) {
+ 		struct filehandle *fileh;
 @@ -566,3 +578,7 @@
 +		if (stat.size != Y560_SD_CPIO) {
 +			fs_close_file(fileh);
@@ -165,6 +194,10 @@ diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
  		ramdisk_size = stat.size;
  		fs_close_file(fileh);
  	}
+@@ -570,2 +588,3 @@
++	y560_progress("KERNEL");
+ 	ret = fs_load_file(label->kernel, scratch, scratch_size);
+ 	if (ret < 0) {
 @@ -576,3 +592,6 @@
 +	if (ret != Y560_SD_KERNEL || !y560_match(scratch, ret, y560_kernel))
 +		return;
@@ -179,17 +212,29 @@ diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
 +		return;
  
  	if (kernel_size > addrs.kernel_max_size) {
+@@ -600,2 +625,3 @@
++	y560_progress("DEVICE TREE");
+ 	ret = fs_load_file(label->dtb, addrs.tags, MAX_TAGS_SIZE);
+ 	if (ret < 0) {
 @@ -605,3 +627,3 @@
 -	if (ret == MAX_TAGS_SIZE) {
 -		dprintf(INFO, "DTB is too big\n");
 +	if (ret != Y560_SD_TREE || !y560_match(addrs.tags, ret, y560_tree)) {
 +		dprintf(INFO, "Unexpected Y560 DTB\n");
  		return;
+@@ -640,2 +666,3 @@
++		y560_progress("INITRD");
+ 		ret = fs_load_file(label->initramfs, addrs.ramdisk, ramdisk_size);
+ 		if (ret < 0) {
 @@ -649,2 +671,4 @@
 +		if (!y560_match(addrs.ramdisk, ramdisk_size, y560_cpio))
 +			return;
  		arch_clean_invalidate_cache_range((addr_t)addrs.ramdisk, ramdisk_size);
  	}
+@@ -675,2 +704,3 @@
++	y560_progress("EXTLINUX");
+ 	snprintf(path, sizeof(path), "%s/extlinux/extlinux.conf", root);
+ 	ret = fs_open_file(path, &fileh);
 @@ -681,5 +705,15 @@
 -	fs_stat_file(fileh, &stat);
 +	if (fs_stat_file(fileh, &stat) < 0 || stat.size != Y560_SD_CONF) {

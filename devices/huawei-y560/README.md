@@ -12,14 +12,20 @@ flash an image for another MSM8909 device. The first target is a temporary
 boot over USB, followed by a system on microSD with the vendor bootloader
 and internal storage preserved.
 
-## Graphical SD preview (source only)
+## Graphical SD preview (experimental)
 
 The fork's `image` job pairs its SD filesystem image with a temporary
-Y560-specific lk2nd. This pair has not been built or booted yet. Do not mix
-it with earlier loaders. The separate `bootloader` job produces a different
+Y560-specific lk2nd. The first pair built successfully. In one RAM trial
+the phone stayed at the vendor logo. The loader from run `52605429243`
+skips the display setup required by the menu. Retire that loader. The
+`sd-loader` job can rebuild just the temporary loader for an existing
+verified image. The separate `bootloader` job produces a different
 Fastboot build. Never flash the preview loader.
 
-The SD patch calls the local menu after lk2nd initialization. Only the
+The revised SD patch sets up the inherited display after lk2nd initialization
+and checks it before entering the local menu. The screen shows the last
+stage reached if the attempt stops. `LINUX` indicates the loader is about
+to hand over control; it does not confirm kernel execution. Only the
 first MBR partition of slot 2 is eligible (`mmc2p0` in LK). The loader
 checks the configuration bytes and SHA-256 digests of the kernel, DTB and
 initramfs against that build. This does not authenticate the root filesystem.
