@@ -1,16 +1,18 @@
 # Huawei Y5 (Y560-L01)
 
 Experimental ARMv7 port for the Snapdragon 210 (MSM8909), 1 GB RAM.
-No boot or peripheral has been verified under Cheip OS yet. The `missing`
-list in `device.json` currently means untested. Other Y560 variants are
-outside the scope of this port.
+On 2026-12-31 the operator confirmed a visible Cheip OS interface during
+one supervised microSD boot, then returned to CyanogenMod without the
+card. Touch was disabled. The `missing` list in `device.json` includes
+disabled and untested features. Other Y560 variants are outside the
+scope of this port.
 
 ## Install
 
-There is no installation procedure or verified recovery path yet. Do not
-flash an image for another MSM8909 device. The first target is a temporary
-boot over USB, followed by a system on microSD with the vendor bootloader
-and internal storage preserved.
+There is no supported installation procedure. The experiment used
+the vendor Fastboot interface to load lk2nd into RAM, followed by a
+manual boot from microSD with USB disconnected. The vendor bootloader
+was left installed. Do not flash these images.
 
 ## Graphical SD preview (experimental)
 
@@ -21,6 +23,16 @@ skips the display setup required by the menu. Retire that loader. The
 `sd-loader` job can rebuild just the temporary loader for an existing
 verified image. The separate `bootloader` job produces a different
 Fastboot build. Never flash the preview loader.
+
+The replacement RAM loader (run `52818579821`, attempt 3) displayed the
+menu and booted the original card into Linux. OpenRC reported a missing
+`/run/user` parent while preparing `/run/user/10000`, then failed to start
+`cheip-shell`. The preview service now prepares the root-owned parent
+before the private user directory. The successful trial used the same
+RAM loader and the SD image from run `52605429243` with only the
+`/etc/init.d/cheip-shell` service corrected. The original image alone
+still contains the startup error. The trial does not establish charging
+safety, automatic recovery, display color accuracy or sustained operation.
 
 The revised SD patch sets up the inherited display after lk2nd initialization
 and checks it before entering the local menu. The screen shows the last
@@ -38,7 +50,7 @@ upper layer is a temporary 128 MiB tmpfs. The boot partition stays unmounted
 in Linux. Session changes are discarded on power loss or restart. The
 intended UI is the packaged Cheip shell through simpledrm and Slint software
 rendering at 480×854. Touch, USB data, VM-BMS and PWM backlight control
-are disabled. A visible desktop would still need input and power work.
+are disabled. Input and power management remain open work.
 
 The SD observer checks for stable disconnected readings before loading the
 files and compares one more sample before handoff. It cannot detect all
@@ -46,10 +58,35 @@ changes between reads, monitor reconnection after handoff or protect the
 cell. Neither warm reset nor independent recovery has been validated.
 Hardware use remains on hold. This preview was prepared with AI assistance.
 
+### Optional touch trial (unverified)
+
+The manual `sd-loader` job accepts `"trial":"touch-v1"` in `sd_pair`
+only with the reviewed pairing metadata from run `52605429243`. Use the
+corrected service described above. Omitting `trial` retains the ordinary
+`Cheip SD` build. The experimental menu reads `Touch SD`; STOP is still
+the default. Do not flash either build.
+
+After checking all three boot files, the trial changes the touchscreen
+node in the RAM copy of the device tree. It keeps the existing L17
+(2.85 V) and L6 (1.8 V) references, using the `vcc` and `iovcc` names
+expected by Linux. No GPIO assignments, voltage constraints, backlight
+settings or charger properties are changed. The driver can enable these
+shared rails and pulse reset. The patch does not write the SD card or
+update touch firmware.
+
+The CM driver name is `FT5x36`. Its board data selects family 7
+(`IC_FT6x36` in the vendor header), two contacts, GPIO 12 active-low
+reset, GPIO 13 falling-edge interrupt and 480×854 coordinates. This is
+not an exact chip ID. The Linux `edt-ft5x06` driver's `focaltech,ft6236`
+profile uses two slots and the same six-byte contact format. It requests
+I/O power first and pulses reset for 5–6 ms; the vendor driver requests
+main power first and holds reset for 20 ms. Compatibility, response to
+gestures and the software brightness slider remain unconfirmed.
+
 ## Hardware references
 
 The reference handset running [KonstaKANG CM12.1](https://konstakang.com/devices/y560/CM12.1/)
-reports a 480×854 HX8379C TXD panel and FT5x36 touch controller at I²C
+reports a 480×854 HX8379C TXD panel and an FT5x36 driver at I²C
 address 0x38. Input event numbers can change across kernels. The QRD SKUC
 board identifiers and panel name overlap with Acer T01 in lk2nd; neither
 is a unique identifier for this handset.

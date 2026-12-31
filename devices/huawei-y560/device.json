@@ -8,10 +8,13 @@
   "status": "port",
   "maintainer": "Spaczetto",
   "install": "sd",
-  "works": [],
+  "works": [
+    "temporary microSD boot via RAM-loaded lk2nd",
+    "display (console and graphical shell, one supervised UI boot)"
+  ],
   "missing": [
-    "boot", "microSD", "display", "touch", "usb", "wifi", "gpu", "audio",
+    "touch", "usb", "wifi", "gpu", "audio",
     "charging", "battery", "suspend", "bluetooth", "modem", "camera", "ota"
   ],
-  "notes": "Y560-L01 only. All features are untested under Cheip OS. SD is the intended installation method. No installable image yet."
+  "notes": "Y560-L01 only. The operator saw the graphical UI once after a runtime directory fix and confirmed return to CyanogenMod. Temporary sessions only. Touch disabled. Charging safety and stability unverified. No installable release."
 }

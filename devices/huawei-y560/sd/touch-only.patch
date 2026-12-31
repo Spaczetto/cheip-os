@@ -1,0 +1,23 @@
+diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
+--- a/lk2nd/device/menu/menu.c
++++ b/lk2nd/device/menu/menu.c
+@@ -152,3 +152,3 @@
+ 	{ "   STOP   ", RED, opt_stop },
+-	{ " Cheip SD ", GREEN, opt_sd },
++	{ " Touch SD ", GREEN, opt_sd },
+ };
+diff --git a/lk2nd/boot/extlinux.c b/lk2nd/boot/extlinux.c
+--- a/lk2nd/boot/extlinux.c
++++ b/lk2nd/boot/extlinux.c
+@@ -22,2 +22,3 @@
+ #include "../../app/aboot/y560-sd.h"
++#include "y560-touch.h"
+ extern void y560_progress(const char *text);
+@@ -681,2 +682,7 @@
++	/* Only the verified DTB in the dedicated tags window may change. */
++	y560_progress("TOUCH / DT");
++	if (label->dtboverlays || !y560_touch(addrs.tags, MAX_TAGS_SIZE))
++		return;
++
+ 	boot_linux(addrs.kernel,
+ 		   addrs.tags,
