@@ -22,8 +22,8 @@ start_pre() {
     for group in video input tty; do
         addgroup cheip "$group" || return 1
     done
-    checkpath -d -m 0700 -o cheip "/run/user/$(id -u cheip)" || return 1
-    if command -v plymouth >/dev/null; then
-        plymouth quit --retain-splash || true
-    fi
+    uid=$(id -u cheip) || return 1
+    checkpath -d -m 755 -o root:root /run/user || return 1
+    checkpath -d -m 700 -o cheip:cheip "/run/user/$uid"
 }
+error_log=/dev/tty1

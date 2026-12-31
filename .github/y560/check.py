@@ -56,7 +56,9 @@ def check(target):
     ready["image"] = ready["kernel"] and ready["bootloader"] and all(
         (device / path).is_file() for path in ("kernel/build/prepare-aports.sh",
         "sd/y560-power.c", "power/observer.h", "diagnostic/y560-guard.h"))
-    ready["sd-loader"] = ready["image"]
+    ready["sd-loader"] = ready["image"] and (device / "sd/y560-touch.h").is_file()
+    if target in ("check", "sd-loader"):
+        subprocess.run(["git", "apply", "--stat", device / "sd/touch-only.patch"], check=True)
     if target in ("image", "sd-loader"):
         sd = (device / "sd/sd-only.patch").read_text()
         calls = [sd.index(call) for call in ("lk2nd_init();", "target_display_init(device.display_panel);",

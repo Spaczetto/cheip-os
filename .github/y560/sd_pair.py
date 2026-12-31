@@ -7,6 +7,18 @@ import sys
 from uuid import UUID
 
 
+def touch_trial(data):
+    if "trial" not in data:
+        return False
+    pair = {k: v for k, v in data.items() if k != "trial"}
+    canonical = json.dumps(pair, sort_keys=True, separators=(",", ":")).encode()
+    # Only the reviewed boot files and filesystem UUIDs from run 52605429243.
+    if data["trial"] != "touch-v1" or sha256(canonical).hexdigest() != (
+            "22daac5d4ac9969cd34d90cc5a6b586c2226e6eb7b0a57bd8aeb5a9f49743dd4"):
+        raise ValueError("Unreviewed touch trial or SD pairing")
+    return True
+
+
 def config(boot, root):
     if boot == root or any(str(UUID(v)) != v or not UUID(v).int for v in (boot, root)):
         raise ValueError("Invalid filesystem UUIDs")
@@ -27,8 +39,9 @@ def describe(boot, root, kernel, cpio, tree):
 
 
 def sections(data):
-    if not isinstance(data, dict) or set(data) != {"boot", "root", "kernel", "cpio", "tree"}:
+    if not isinstance(data, dict) or set(data) - {"trial"} != {"boot", "root", "kernel", "cpio", "tree"}:
         raise ValueError("Unexpected pairing metadata")
+    touch_trial(data)
     blobs = {}
     for label, limit in (("kernel", 12 << 20), ("cpio", 2 << 20), ("tree", (2 << 20)-1)):
         if not isinstance(data[label], list) or len(data[label]) != 2:
@@ -62,6 +75,12 @@ def verify(work):
     loader = (work / "lk2nd-y560-sd.img").read_bytes()
     if any(loader.count(section) != 1 for section in sections(data).values()):
         raise ValueError("Unexpected SD binding")
+    touch = touch_trial(data)
+    if any((marker in loader) != touch for marker in
+           (b" Touch SD ", b"TOUCH / DT", b"focaltech,ft6236", b"/soc@0/i2c@78b9000/touchscreen@38")):
+        raise ValueError("Unexpected touch configuration")
+    if (b" Cheip SD " in loader) == touch:
+        raise ValueError("Unexpected SD menu")
     for marker in (b"Y560: DISCONNECT USB", b"mmc2p0", b"MDP continuous splash detected",
                    b"Continuous splash not detected", b"POWER RECHECK", b"SD / PARTITION"):
         if marker not in loader:

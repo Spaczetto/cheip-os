@@ -12,6 +12,12 @@ checkout https://github.com/msm8916-mainline/lk2nd.git "$lk_rev" "$work/lk"
 (
     cd "$work/lk"
     git apply "$dev/boot/0001-huawei-y560-lk2nd.patch" "$dev/sd/sd-only.patch"
+    if [[ $TARGET == sd-loader ]] && jq -e 'has("trial")' "$work/sd-pair.json" >/dev/null; then
+        jq -e '.trial == "touch-v1"' "$work/sd-pair.json" >/dev/null
+        git apply "$dev/sd/touch-only.patch"
+        cp "$dev/sd/y560-touch.h" lk2nd/boot/
+        echo "Y560: experimental RAM-only touch fixup"
+    fi
     cp "$work/y560-sd.h" "$dev/diagnostic/y560-guard.h" app/aboot/
     cp "$dev/sd/y560-power.c" "$dev/power/observer.h" app/aboot/
     make -s -j"$(nproc)" TOOLCHAIN_PREFIX=arm-none-eabi- LK2ND_FORCE_FASTBOOT=1 \
