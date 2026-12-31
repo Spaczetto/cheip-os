@@ -1,0 +1,71 @@
+From: Cheip OS Y560 port
+Subject: [PATCH] iio: adc: qcom-spmi-vadc: propagate failed conversions
+
+The polling path overwrites a failed end-of-conversion check with the
+result of reading the data registers. Do not return old data on timeout
+or a bus error. Propagate a failed disable if the conversion succeeded.
+Keep the diagnostic reference codes visible: clamping a bus value of
+zero to the nominal ground code would hide invalid calibration data.
+Reject reversed as well as identical reference points. Only the polling
+path is selected in the test DTS.
+
+AI-assisted, for the pinned Y560 test kernel only. No channel enablement.
+
+diff --git a/drivers/iio/adc/qcom-spmi-vadc.c b/drivers/iio/adc/qcom-spmi-vadc.c
+--- a/drivers/iio/adc/qcom-spmi-vadc.c
++++ b/drivers/iio/adc/qcom-spmi-vadc.c
+@@ -276,12 +276,5 @@
+ static int vadc_read_result(struct vadc_priv *vadc, u16 *data)
+ {
+-	int ret;
+-
+-	ret = regmap_bulk_read(vadc->regmap, vadc->base + VADC_DATA, data, 2);
+-	if (ret)
+-		return ret;
+-
+-	*data = clamp_t(u16, *data, VADC_MIN_ADC_CODE, VADC_MAX_ADC_CODE);
+-
+-	return 0;
++	/* Preserve out-of-range codes for the Y560 diagnostic reader. */
++	return regmap_bulk_read(vadc->regmap, vadc->base + VADC_DATA, data, 2);
+ }
+@@ -304,7 +297,7 @@ static int vadc_do_conversion(struct vadc_priv *vadc,
+ 			      struct vadc_channel_prop *prop, u16 *data)
+ {
+ 	unsigned int timeout;
+-	int ret;
++	int ret, disable_ret;
+ 
+ 	mutex_lock(&vadc->lock);
+ 
+@@ -327,7 +320,9 @@ static int vadc_do_conversion(struct vadc_priv *vadc,
+ 
+ 	if (vadc->poll_eoc) {
+ 		ret = vadc_poll_wait_eoc(vadc, timeout);
++		if (ret)
++			goto err_disable;
+ 	} else {
+ 		ret = wait_for_completion_timeout(&vadc->complete, timeout);
+ 		if (!ret) {
+ 			ret = -ETIMEDOUT;
+@@ -343,7 +338,9 @@ static int vadc_do_conversion(struct vadc_priv *vadc,
+ 	ret = vadc_read_result(vadc, data);
+ 
+ err_disable:
+-	vadc_set_state(vadc, false);
++	disable_ret = vadc_set_state(vadc, false);
++	if (!ret)
++		ret = disable_ret;
+ 	if (ret)
+ 		dev_err(vadc->dev, "conversion failed\n");
+ unlock:
+@@ -377,3 +374,3 @@ static int vadc_measure_ref_points(struct vadc_priv *vadc)
+-	if (read_1 == read_2) {
++	if (read_1 <= read_2) {
+ 		ret = -EINVAL;
+ 		goto err;
+@@ -396,3 +393,3 @@ static int vadc_measure_ref_points(struct vadc_priv *vadc)
+-	if (read_1 == read_2) {
++	if (read_1 <= read_2) {
+ 		ret = -EINVAL;
+ 		goto err;

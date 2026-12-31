@@ -10,11 +10,12 @@
   "install": "sd",
   "works": [
     "temporary microSD boot via RAM-loaded lk2nd",
-    "display (console and graphical shell, one supervised UI boot)"
+    "display (console and graphical shell, two supervised UI boots)",
+    "touch response (one supervised Touch SD trial only)"
   ],
   "missing": [
-    "touch", "usb", "wifi", "gpu", "audio",
+    "usb", "wifi", "gpu", "audio",
     "charging", "battery", "suspend", "bluetooth", "modem", "camera", "ota"
   ],
-  "notes": "Y560-L01 only. The operator saw the graphical UI once after a runtime directory fix and confirmed return to CyanogenMod. Temporary sessions only. Touch disabled. Charging safety and stability unverified. No installable release."
+  "notes": "Y560-L01 only. Temporary sessions with a corrected shell service. Touch requires the optional touch-v1 RAM loader. Multitouch, brightness control, charging safety and stability unverified. No installable release."
 }

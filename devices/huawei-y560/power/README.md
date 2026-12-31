@@ -1,4 +1,45 @@
-# Y560-L01 PM8909 observer (P15)
+# Y560-L01 power experiments
+
+## Linux thermistor component check
+
+The fork's manual `therm-check` target builds **no boot image**. It
+tests the temperature conversion and reader on synthetic files, exercises
+the patched polling path with injected failures, cross-compiles the reader
+and Linux VADC object, and checks an isolated device tree. It uses a
+multi_v7 test configuration. The regular kernel, SD image, RAM diagnostic
+and observer do not include these changes. No charging support is implied.
+
+The CM driver exposes the thermistor as `batt_therm` in the VADC device,
+using channel 0x30, calibration relative to GND and VDD, and QRD SKUC scale
+12. The reference is [KonstaT's ADC code](https://github.com/KonstaT/android_kernel_huawei_msm8909/blob/77c6e77f178876ab80ee9ae8288ae78a753cf3d3/drivers/hwmon/qpnp-adc-common.c#L364-L431).
+`therm.h` preserves its table and integer interpolation in tenths of a
+degree Celsius, rejecting out-of-table readings. The PMIC die, charger
+and battery sensors are different. A generic power-supply temperature
+of 25 °C can be a CM error fallback.
+
+The experimental reader requires the five expected IIO labels on device 0.
+It brackets a single thermistor sample with two sets of four reference
+measurements, including the independent 625/1250 mV channels. The following
+are diagnostic screening choices, **not validated hardware limits**:
+GND and VDD within 512 counts of nominal, absolute references within
+25 mV of nominal on the relative scale, maximum change of 64 counts per
+reference, temperature estimates within 0.5 °C and total sampling time
+at most 500 ms. A blocked kernel call can exceed that time; rejection
+happens only after the call returns. A plausible value cannot rule out
+a stuck sensor, wrong bias, missing battery or incorrect calibration.
+
+`vadc-errors.patch` is specific to the isolated polling experiment.
+It preserves unclamped codes for the diagnostic, rejects reversed
+references and propagates completion and disable errors. VADC probe and
+conversion program PMIC registers even when sysfs is only read. Do not
+deploy this test DTS or patch on the working preview. Thermistor bias,
+physical accuracy, protection during a hang, charger limits and recovery
+remain unverified. No charge or shutdown policy uses the estimate.
+
+AI-assisted changes; GPL-2.0-only for the Linux-side code. See `therm.h`
+for the table attribution.
+
+## PM8909 observer (P15)
 
 Experimental, AI-assisted, observed once in RAM. Never flash this image.
 Only for a physically identified Y560-L01. The board and panel checks

@@ -1,9 +1,10 @@
 # Huawei Y5 (Y560-L01)
 
 Experimental ARMv7 port for the Snapdragon 210 (MSM8909), 1 GB RAM.
-On 2026-12-31 the operator confirmed a visible Cheip OS interface during
-one supervised microSD boot, then returned to CyanogenMod without the
-card. Touch was disabled. The `missing` list in `device.json` includes
+On 2026-12-31 the operator confirmed two graphical microSD boots and a
+return to CyanogenMod without the card after each. The second session
+used the optional Touch SD loader and the UI responded to touch.
+The `missing` list in `device.json` includes
 disabled and untested features. Other Y560 variants are outside the
 scope of this port.
 
@@ -49,8 +50,9 @@ boot and root filesystem UUIDs. The ext4 lower layer uses `ro,noload`; the
 upper layer is a temporary 128 MiB tmpfs. The boot partition stays unmounted
 in Linux. Session changes are discarded on power loss or restart. The
 intended UI is the packaged Cheip shell through simpledrm and Slint software
-rendering at 480×854. Touch, USB data, VM-BMS and PWM backlight control
-are disabled. Input and power management remain open work.
+rendering at 480×854. The operator reported correct scaling at 1.3333
+and a slightly dim image. Touch is disabled in the default build. USB
+data, VM-BMS and PWM backlight control remain disabled in both builds.
 
 The SD observer checks for stable disconnected readings before loading the
 files and compares one more sample before handoff. It cannot detect all
@@ -58,7 +60,12 @@ changes between reads, monitor reconnection after handoff or protect the
 cell. Neither warm reset nor independent recovery has been validated.
 Hardware use remains on hold. This preview was prepared with AI assistance.
 
-### Optional touch trial (unverified)
+### Optional touch trial (one observed response)
+
+The operator reported that the UI responded to touch with the temporary
+loader from [run 52990759033](https://github.com/Spaczetto/cheip-os/actions/runs/52990759033)
+and the same corrected card. The test did not establish positional
+accuracy, multitouch, brightness adjustment or long-term reliability.
 
 The manual `sd-loader` job accepts `"trial":"touch-v1"` in `sd_pair`
 only with the reviewed pairing metadata from run `52605429243`. Use the
@@ -80,8 +87,8 @@ reset, GPIO 13 falling-edge interrupt and 480×854 coordinates. This is
 not an exact chip ID. The Linux `edt-ft5x06` driver's `focaltech,ft6236`
 profile uses two slots and the same six-byte contact format. It requests
 I/O power first and pulses reset for 5–6 ms; the vendor driver requests
-main power first and holds reset for 20 ms. Compatibility, response to
-gestures and the software brightness slider remain unconfirmed.
+main power first and holds reset for 20 ms. Other panel variants and
+power cycles have not been tested.
 
 ## Hardware references
 
@@ -134,8 +141,8 @@ monitor and cannot establish the firmware's charger limits or timer state.
 Keep both images offline pending independent review and hardware approval.
 Source changes and CI checks were prepared with AI assistance.
 
-The experimental Linux tree disables the internal eMMC controller, WCNSS
-and the unverified touch binding. This does not restrict vendor bootloader
+The base Linux tree disables the internal eMMC controller, WCNSS
+and touch. This does not restrict vendor bootloader
 or fastboot access. Charger settings, battery data, regulators and the
 framebuffer layout still require board-level review before any Linux boot.
 

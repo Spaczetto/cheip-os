@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Only for the isolated build check. Requires vadc-errors.patch. */
+#include <dt-bindings/iio/qcom,spmi-vadc.h>
+
+&pm8909_0 {
+	adc@3100 {
+		compatible = "qcom,spmi-vadc";
+		reg = <0x3100>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		#io-channel-cells = <1>;
+
+		/* No IRQ: poll for completion as in the CM profile. */
+		channel@9 {
+			reg = <VADC_REF_625MV>;
+			label = "y560-ref625";
+			qcom,decimation = <1024>;
+		};
+		channel@a {
+			reg = <VADC_REF_1250MV>;
+			label = "y560-ref1250";
+			qcom,decimation = <1024>;
+		};
+		channel@e {
+			reg = <VADC_GND_REF>;
+			label = "y560-gnd";
+			qcom,decimation = <1024>;
+		};
+		channel@f {
+			reg = <VADC_VDD_VADC>;
+			label = "y560-vdd";
+			qcom,decimation = <1024>;
+		};
+		channel@30 {
+			reg = <VADC_LR_MUX1_BAT_THERM>;
+			label = "y560-batt-therm";
+			qcom,ratiometric;
+			qcom,hw-settle-time = <200>;
+			qcom,decimation = <512>;
+		};
+	};
+};
