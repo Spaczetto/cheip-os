@@ -71,6 +71,12 @@ def check(target):
     if ready["diagnostic"]:
         subprocess.run(["git", "apply", "--stat", diag / "ram-only.patch"], check=True)
     power = device / "power"
+    ready["therm-check"] = (diag / "ram.dts").is_file() and all(
+        (power / name).is_file() for name in ("therm.h", "therm-read.c", "test-therm.c",
+                                              "vadc-test.dtsi", "vadc-errors.patch"))
+    if target in ("therm-check", "check") and ready["therm-check"]:
+        subprocess.run(["git", "apply", "--stat", power / "vadc-errors.patch"], check=True)
+        subprocess.run(["bash", "-n", Path(__file__).with_name("therm-check.sh")], check=True)
     ready["power"] = ready["bootloader"] and all(
         (power / name).is_file() for name in ("probe.patch", "observer.h", "y560.c", "test.c"))
     if ready["power"]:
@@ -93,5 +99,5 @@ def check(target):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic", "power", "sd-loader"])
+    parser.add_argument("target", choices=["check", "bootloader", "dtb", "kernel", "image", "diagnostic", "power", "sd-loader", "therm-check"])
     check(parser.parse_args().target)

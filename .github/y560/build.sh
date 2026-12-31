@@ -54,6 +54,7 @@ common=(device-tree-compiler libfdt-dev)
 case $TARGET in
     bootloader) packages=(gcc-arm-none-eabi) ;;
     power|sd-loader) packages=(gcc-arm-none-eabi age) ;;
+    therm-check) packages=(gcc-arm-linux-gnueabihf libc6-dev-armhf-cross clang lld llvm bc bison flex libssl-dev libelf-dev) ;;
     diagnostic) packages=(gcc-arm-none-eabi gcc-arm-linux-gnueabihf linux-libc-dev-armhf-cross
                           clang lld llvm bc bison flex libssl-dev libelf-dev age) ;;
     dtb|kernel) packages=(gcc-arm-linux-gnueabihf clang lld llvm bc bison flex libssl-dev libelf-dev dwarves zstd lz4) ;;
@@ -128,6 +129,9 @@ case $TARGET in
         ;;
     sd-loader)
         source "$ci/sd-loader.sh"
+        ;;
+    therm-check)
+        source "$ci/therm-check.sh"
         ;;
 esac
 cd "$out"
